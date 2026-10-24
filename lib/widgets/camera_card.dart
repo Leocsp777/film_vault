@@ -1,0 +1,440 @@
+import 'dart:ui' show PointerDeviceKind;
+import 'package:flutter/material.dart';
+import '../models/user_camera.dart';
+import '../providers/film_vault_provider.dart';
+import '../theme/app_theme.dart';
+import 'film_image.dart';
+
+/// 暗房机库风格的相机展示卡片
+class CameraCard extends StatelessWidget {
+  final UserCamera camera;
+  final int rollCount;
+  final List<CameraPhotoItem> photoItems;
+  final VoidCallback onTap;
+  final VoidCallback onAddRollPressed;
+  final VoidCallback onEditPressed;
+  final VoidCallback onDeletePressed;
+
+  const CameraCard({
+    super.key,
+    required this.camera,
+    required this.rollCount,
+    required this.photoItems,
+    required this.onTap,
+    required this.onAddRollPressed,
+    required this.onEditPressed,
+    required this.onDeletePressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final photoCount = photoItems.length;
+    // 按底片序号从 1 到最大序号升序排列（同卷内按 #01, #02... 递增，多卷时最新卷优先）
+    final sortedPhotos = List<CameraPhotoItem>.from(photoItems)
+      ..sort((a, b) {
+        if (a.roll.id == b.roll.id) {
+          return a.photo.frameNumber.compareTo(b.photo.frameNumber);
+        }
+        return b.roll.startDate.compareTo(a.roll.startDate);
+      });
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppTheme.darkSurface,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.35),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppTheme.darkBorder, width: 1.0),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isBounded = constraints.hasBoundedHeight;
+
+            final Widget content = Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: isBounded ? MainAxisSize.max : MainAxisSize.min,
+                children: [
+                  // 顶部：相机型号名称、品牌与操作
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: AppTheme.amberGold.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppTheme.amberGold.withOpacity(0.35), width: 1.2),
+                        ),
+                        child: const Icon(Icons.camera_alt, color: AppTheme.amberGold, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              camera.fullName,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.textPrimary,
+                                letterSpacing: 0.3,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (camera.format != null && camera.format!.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.amberGold.withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: AppTheme.amberGold.withOpacity(0.35)),
+                                ),
+                                child: Text(
+                                  camera.format!,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.amberGold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      PopupMenuButton<String>(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        icon: const Icon(Icons.more_vert, color: AppTheme.textMuted, size: 20),
+                        tooltip: '相机操作',
+                        color: AppTheme.darkSurfaceVariant,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          side: const BorderSide(color: AppTheme.darkBorder),
+                        ),
+                        onSelected: (val) {
+                          if (val == 'edit') onEditPressed();
+                          if (val == 'add_roll') onAddRollPressed();
+                          if (val == 'delete') onDeletePressed();
+                        },
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            value: 'add_roll',
+                            child: Row(
+                              children: [
+                                Icon(Icons.camera_roll, size: 16, color: AppTheme.amberGold),
+                                SizedBox(width: 8),
+                                Text('为此机装卷', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                Icon(Icons.edit_outlined, size: 16, color: AppTheme.textSecondary),
+                                SizedBox(width: 8),
+                                Text('编辑信息', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
+                                SizedBox(width: 8),
+                                Text('删除相机', style: TextStyle(color: Colors.redAccent, fontSize: 13)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  // 中间：从 1 到最大序号的底片缩略条 OR 暗房取景窗待装卷插槽
+                  if (sortedPhotos.isNotEmpty) ...[
+                    SizedBox(
+                      height: 110,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          // 首屏呈现 4 张底片比例，多出的底片支持横向平滑滑动浏览至最大序号
+                          final itemWidth = constraints.maxWidth / 4;
+                          return ScrollConfiguration(
+                            behavior: ScrollConfiguration.of(context).copyWith(
+                              dragDevices: {
+                                PointerDeviceKind.touch,
+                                PointerDeviceKind.mouse,
+                                PointerDeviceKind.trackpad,
+                                PointerDeviceKind.stylus,
+                              },
+                            ),
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              itemCount: sortedPhotos.length,
+                              itemBuilder: (context, index) {
+                                final item = sortedPhotos[index];
+                                final photo = item.photo;
+                                return GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: onTap,
+                                  child: Container(
+                                    width: itemWidth - 6,
+                                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.darkBg,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: AppTheme.darkBorder),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        FilmImage(
+                                          path: photo.filePath,
+                                          fit: BoxFit.cover,
+                                          cacheWidth: 200,
+                                          quarterTurns: photo.rotation,
+                                        ),
+                                        Positioned(
+                                          bottom: 3,
+                                          right: 3,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                            decoration: BoxDecoration(
+                                              color: Colors.black.withOpacity(0.75),
+                                              borderRadius: BorderRadius.circular(4),
+                                              border: Border.all(
+                                                color: AppTheme.amberGold.withOpacity(0.4),
+                                                width: 0.5,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              '#${photo.frameNumber.toString().padLeft(2, '0')}',
+                                              style: const TextStyle(
+                                                color: AppTheme.amberGold,
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ] else ...[
+                    // 无底片时的「暗房取景窗待装卷插槽」
+                    InkWell(
+                      onTap: onAddRollPressed,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        height: 110,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: AppTheme.darkBg.withOpacity(0.55),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppTheme.darkBorder.withOpacity(0.7),
+                          ),
+                        ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            CustomPaint(
+                              size: const Size(64, 64),
+                              painter: _ViewfinderCrossPainter(
+                                color: AppTheme.amberGold.withOpacity(0.12),
+                              ),
+                            ),
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.center_focus_weak,
+                                  size: 24,
+                                  color: AppTheme.amberGold.withOpacity(0.75),
+                                ),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  '机身待命 · 点击装填新卷',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppTheme.textSecondary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '为此相机开启首卷，记录每次光影曝光',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: AppTheme.textMuted.withOpacity(0.7),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  if (isBounded) const Spacer(),
+                  if (!isBounded) const SizedBox(height: 10),
+
+                  // 统计数据与状态条
+                  Row(
+                    children: [
+                      _buildChip(Icons.camera_roll_outlined, '$rollCount 卷拍摄'),
+                      const SizedBox(width: 8),
+                      _buildChip(Icons.photo_library_outlined, '$photoCount 张底片'),
+                      const Spacer(),
+                      const Text(
+                        '📷 经典在库',
+                        style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  // 底部核心操作：为此机装卷（与胶卷卡片的“导入照片”尺寸严格一致）
+                  SizedBox(
+                    width: double.infinity,
+                    height: 36,
+                    child: OutlinedButton.icon(
+                      onPressed: onAddRollPressed,
+                      icon: const Icon(Icons.add_circle_outline, size: 16, color: AppTheme.amberGold),
+                      label: const Text(
+                        '为此相机装填新卷',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.amberGold,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppTheme.amberGold, width: 1.0),
+                        backgroundColor: AppTheme.amberGold.withOpacity(0.08),
+                        padding: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: isBounded ? MainAxisSize.max : MainAxisSize.min,
+              children: [
+                // 顶部：精制金属拉丝金边饰条（呼应复古相机黄铜/钛金机顶盖）
+                Container(
+                  height: 5,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Color(0xFFB8780A),
+                        AppTheme.amberGold,
+                        Color(0xFFFFD56B),
+                        AppTheme.amberGold,
+                        Color(0xFFB8780A),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // 主体内容
+                if (isBounded) Expanded(child: content) else content,
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChip(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppTheme.darkSurfaceVariant,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppTheme.darkBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: AppTheme.textMuted),
+          const SizedBox(width: 4),
+          Text(text, style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 暗房取景对焦准星背景画笔
+class _ViewfinderCrossPainter extends CustomPainter {
+  final Color color;
+
+  const _ViewfinderCrossPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    const r = 16.0;
+
+    // 圆形对焦准星
+    canvas.drawCircle(Offset(cx, cy), r, paint);
+
+    // 十字刻度线
+    canvas.drawLine(Offset(cx - 24, cy), Offset(cx - r + 3, cy), paint);
+    canvas.drawLine(Offset(cx + r - 3, cy), Offset(cx + 24, cy), paint);
+    canvas.drawLine(Offset(cx, cy - 24), Offset(cx, cy - r + 3), paint);
+    canvas.drawLine(Offset(cx, cy + r - 3), Offset(cx, cy + 24), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ViewfinderCrossPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
