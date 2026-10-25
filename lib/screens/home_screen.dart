@@ -88,8 +88,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
               },
               icon: _selectedTab == 0
-                  ? const Icon(Icons.camera_roll_outlined, size: 18)
-                  : const Icon(Icons.add_a_photo, size: 18),
+                  ? const Icon(Icons.camera_roll, size: 18, color: Colors.black)
+                  : const Icon(Icons.add_a_photo, size: 18, color: Colors.black),
               label: Text(_selectedTab == 0 ? '打开新卷' : '添加相机'),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -523,7 +523,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: () => NewRollSheet.show(context),
-              icon: const Icon(Icons.camera_roll_outlined, size: 18),
+              icon: const Icon(Icons.camera_roll, size: 18, color: Colors.black),
               label: const Text('打开新卷'),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
