@@ -708,39 +708,79 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
       ];
     }
 
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isWide = screenWidth > 600;
+
     return [
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        sliver: SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              final roll = rolls[index];
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: FilmCard(
-                  roll: roll,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => RollDetailScreen(rollId: roll.id),
+        sliver: isWide
+            ? SliverGrid(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 380,
+                  crossAxisSpacing: 16,
+                  mainAxisSpacing: 16,
+                  mainAxisExtent: 325,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final roll = rolls[index];
+                    return FilmCard(
+                      roll: roll,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => RollDetailScreen(rollId: roll.id),
+                          ),
+                        );
+                      },
+                      onImportPressed: () {
+                        ImportSourceDialog.show(context: context, roll: roll);
+                      },
+                      onEditPressed: () {
+                        NewRollSheet.show(context, roll: roll);
+                      },
+                      onDeletePressed: () {
+                        _confirmDeleteRoll(context, provider, roll);
+                      },
+                    );
+                  },
+                  childCount: rolls.length,
+                ),
+              )
+            : SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final roll = rolls[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: FilmCard(
+                        roll: roll,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => RollDetailScreen(rollId: roll.id),
+                            ),
+                          );
+                        },
+                        onImportPressed: () {
+                          ImportSourceDialog.show(context: context, roll: roll);
+                        },
+                        onEditPressed: () {
+                          NewRollSheet.show(context, roll: roll);
+                        },
+                        onDeletePressed: () {
+                          _confirmDeleteRoll(context, provider, roll);
+                        },
                       ),
                     );
                   },
-                  onImportPressed: () {
-                    ImportSourceDialog.show(context: context, roll: roll);
-                  },
-                  onEditPressed: () {
-                    NewRollSheet.show(context, roll: roll);
-                  },
-                  onDeletePressed: () {
-                    _confirmDeleteRoll(context, provider, roll);
-                  },
+                  childCount: rolls.length,
                 ),
-              );
-            },
-            childCount: rolls.length,
-          ),
-        ),
+              ),
+      ),
+      const SliverToBoxAdapter(
+        child: SizedBox(height: 32),
       ),
     ];
   }

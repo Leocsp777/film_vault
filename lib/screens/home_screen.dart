@@ -346,7 +346,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         maxCrossAxisExtent: 380,
                         crossAxisSpacing: 16,
                         mainAxisSpacing: 16,
-                        mainAxisExtent: 315,
+                        mainAxisExtent: 325,
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
@@ -442,7 +442,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         maxCrossAxisExtent: 380,
                         crossAxisSpacing: 16,
                         mainAxisSpacing: 16,
-                        mainAxisExtent: 315,
+                        mainAxisExtent: 325,
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {

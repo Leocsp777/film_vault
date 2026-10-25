@@ -172,10 +172,10 @@ class FilmCard extends StatelessWidget {
                         children: [
                           FilmImage(
                             path: roll.coverPhotoPath!,
-                            height: 105,
+                            height: 125,
                             width: double.infinity,
                             fit: BoxFit.cover,
-                            cacheWidth: 400,
+                            cacheWidth: 600,
                             quarterTurns: roll.photos
                                 .where((p) => p.filePath == roll.coverPhotoPath)
                                 .firstOrNull
@@ -207,7 +207,7 @@ class FilmCard extends StatelessWidget {
                     )
                   else
                     Container(
-                      height: 85,
+                      height: 95,
                       width: double.infinity,
                       decoration: BoxDecoration(
                         color: AppTheme.darkBg.withOpacity(0.55),
