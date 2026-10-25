@@ -11,6 +11,7 @@ class FilmCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onImportPressed;
   final VoidCallback onDeletePressed;
+  final VoidCallback? onEditPressed;
 
   const FilmCard({
     super.key,
@@ -18,6 +19,7 @@ class FilmCard extends StatelessWidget {
     required this.onTap,
     required this.onImportPressed,
     required this.onDeletePressed,
+    this.onEditPressed,
   });
 
   @override
@@ -112,7 +114,7 @@ class FilmCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      // 更多操作（删除等）
+                      // 更多操作（编辑、删除等）
                       Transform.translate(
                         offset: const Offset(6, -6),
                         child: PopupMenuButton<String>(
@@ -125,9 +127,24 @@ class FilmCard extends StatelessWidget {
                             side: const BorderSide(color: AppTheme.darkBorder),
                           ),
                           onSelected: (val) {
-                            if (val == 'delete') onDeletePressed();
+                            if (val == 'edit') {
+                              onEditPressed?.call();
+                            } else if (val == 'delete') {
+                              onDeletePressed();
+                            }
                           },
                           itemBuilder: (context) => [
+                            if (onEditPressed != null)
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.edit_outlined, size: 18, color: AppTheme.amberGold),
+                                    SizedBox(width: 8),
+                                    Text('编辑该卷', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13)),
+                                  ],
+                                ),
+                              ),
                             const PopupMenuItem(
                               value: 'delete',
                               child: Row(

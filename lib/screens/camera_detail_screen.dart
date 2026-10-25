@@ -729,6 +729,9 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                   onImportPressed: () {
                     ImportSourceDialog.show(context: context, roll: roll);
                   },
+                  onEditPressed: () {
+                    NewRollSheet.show(context, roll: roll);
+                  },
                   onDeletePressed: () {
                     _confirmDeleteRoll(context, provider, roll);
                   },

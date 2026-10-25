@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../widgets/film_image.dart';
 import '../widgets/film_sprocket_bar.dart';
 import '../widgets/import_source_dialog.dart';
+import 'new_roll_sheet.dart';
 import 'photo_viewer_screen.dart';
 
 class RollDetailScreen extends StatelessWidget {
@@ -39,6 +40,13 @@ class RollDetailScreen extends StatelessWidget {
           backgroundColor: AppTheme.darkBg,
           appBar: AppBar(
             title: Text(roll.filmStock),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.edit_outlined),
+                tooltip: '编辑胶卷档案',
+                onPressed: () => NewRollSheet.show(context, roll: roll),
+              ),
+            ],
           ),
           body: CustomScrollView(
             slivers: [

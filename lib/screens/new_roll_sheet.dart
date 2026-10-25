@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/film_format.dart';
+import '../models/film_roll.dart';
 import '../models/user_camera.dart';
 import '../providers/film_vault_provider.dart';
 import '../theme/app_theme.dart';
@@ -11,15 +12,27 @@ import '../widgets/film_negative_icon.dart';
 
 class NewRollSheet extends StatefulWidget {
   final String? initialCameraModel;
+  final FilmRoll? roll;
 
-  const NewRollSheet({super.key, this.initialCameraModel});
+  const NewRollSheet({
+    super.key,
+    this.initialCameraModel,
+    this.roll,
+  });
 
-  static Future<void> show(BuildContext context, {String? initialCameraModel}) {
+  static Future<void> show(
+    BuildContext context, {
+    String? initialCameraModel,
+    FilmRoll? roll,
+  }) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => NewRollSheet(initialCameraModel: initialCameraModel),
+      builder: (context) => NewRollSheet(
+        initialCameraModel: initialCameraModel,
+        roll: roll,
+      ),
     );
   }
 
@@ -212,7 +225,16 @@ class _NewRollSheetState extends State<NewRollSheet> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialCameraModel != null && widget.initialCameraModel!.isNotEmpty) {
+    if (widget.roll != null) {
+      final roll = widget.roll!;
+      _filmStockController.text = roll.filmStock;
+      _selectedFormatId = roll.formatId;
+      _startDate = roll.startDate;
+      _cameraController.text = roll.cameraModel;
+      _locationController.text = roll.endLocation;
+      _scannerController.text = roll.scanner;
+      _notesController.text = roll.notes;
+    } else if (widget.initialCameraModel != null && widget.initialCameraModel!.isNotEmpty) {
       _cameraController.text = widget.initialCameraModel!;
     }
   }
@@ -286,42 +308,76 @@ class _NewRollSheetState extends State<NewRollSheet> {
 
     try {
       final provider = context.read<FilmVaultProvider>();
-      final newRoll = await provider.createRoll(
-        filmStock: _filmStockController.text.trim(),
-        formatId: _selectedFormatId,
-        startDate: _startDate,
-        endLocation: _locationController.text,
-        cameraModel: _cameraController.text,
-        scanner: _scannerController.text,
-        notes: _notesController.text,
-      );
-
-      if (mounted) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppTheme.darkSurfaceVariant,
-            content: Row(
-              children: [
-                const Icon(Icons.check_circle, color: AppTheme.amberGold, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '已开启新卷: 【${newRoll.filmStock}】，照片将安全复制入底片库',
-                    style: const TextStyle(color: AppTheme.textPrimary),
-                  ),
-                ),
-              ],
-            ),
-          ),
+      if (widget.roll != null) {
+        final updatedRoll = widget.roll!.copyWith(
+          filmStock: _filmStockController.text.trim(),
+          formatId: _selectedFormatId,
+          startDate: _startDate,
+          endLocation: _locationController.text.trim(),
+          cameraModel: _cameraController.text.trim(),
+          scanner: _scannerController.text.trim(),
+          notes: _notesController.text.trim(),
         );
+        await provider.updateRoll(updatedRoll);
+
+        if (mounted) {
+          Navigator.of(context).pop();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: AppTheme.darkSurfaceVariant,
+              content: Row(
+                children: [
+                  const Icon(Icons.check_circle, color: AppTheme.amberGold, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '已更新胶卷档案: 【${updatedRoll.filmStock}】',
+                      style: const TextStyle(color: AppTheme.textPrimary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+      } else {
+        final newRoll = await provider.createRoll(
+          filmStock: _filmStockController.text.trim(),
+          formatId: _selectedFormatId,
+          startDate: _startDate,
+          endLocation: _locationController.text.trim(),
+          cameraModel: _cameraController.text.trim(),
+          scanner: _scannerController.text.trim(),
+          notes: _notesController.text.trim(),
+        );
+
+        if (mounted) {
+          Navigator.of(context).pop();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: AppTheme.darkSurfaceVariant,
+              content: Row(
+                children: [
+                  const Icon(Icons.check_circle, color: AppTheme.amberGold, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '已开启新卷: 【${newRoll.filmStock}】，照片将安全复制入底片库',
+                      style: const TextStyle(color: AppTheme.textPrimary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: Colors.redAccent,
-            content: Text('创建新卷失败: $e'),
+            content: Text(widget.roll != null ? '更新胶卷失败: $e' : '创建新卷失败: $e'),
           ),
         );
       }
@@ -372,13 +428,17 @@ class _NewRollSheetState extends State<NewRollSheet> {
                     color: AppTheme.amberGold.withOpacity(0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.camera_roll, color: AppTheme.amberGold, size: 20),
+                  child: Icon(
+                    widget.roll != null ? Icons.edit_note : Icons.camera_roll,
+                    color: AppTheme.amberGold,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    '打开新卷',
-                    style: TextStyle(
+                    widget.roll != null ? '编辑胶卷档案' : '打开新卷',
+                    style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
                       color: AppTheme.textPrimary,
@@ -712,7 +772,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
 
                     const SizedBox(height: 24),
 
-                    // 确认开启按钮
+                    // 确认开启 / 保存修改 按钮
                     SizedBox(
                       width: double.infinity,
                       height: 50,
@@ -720,16 +780,16 @@ class _NewRollSheetState extends State<NewRollSheet> {
                         onPressed: _isSubmitting ? null : _submit,
                         icon: _isSubmitting
                             ? const SizedBox.shrink()
-                            : const Icon(Icons.camera_roll, size: 20),
+                            : Icon(widget.roll != null ? Icons.check : Icons.camera_roll, size: 20),
                         label: _isSubmitting
                             ? const SizedBox(
                                 width: 22,
                                 height: 22,
                                 child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2),
                               )
-                            : const Text(
-                                '确认开启新卷',
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                            : Text(
+                                widget.roll != null ? '保存修改' : '确认开启新卷',
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                               ),
                       ),
                     ),

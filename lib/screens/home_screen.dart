@@ -329,6 +329,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               onImportPressed: () {
                                 ImportSourceDialog.show(context: context, roll: roll);
                               },
+                              onEditPressed: () {
+                                NewRollSheet.show(context, roll: roll);
+                              },
                               onDeletePressed: () {
                                 _confirmDeleteRoll(context, provider, roll);
                               },
@@ -352,13 +355,16 @@ class _HomeScreenState extends State<HomeScreen> {
                             roll: roll,
                             onTap: () {
                               Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => RollDetailScreen(rollId: roll.id),
-                                ),
+                                  MaterialPageRoute(
+                                    builder: (_) => RollDetailScreen(rollId: roll.id),
+                                  ),
                               );
                             },
                             onImportPressed: () {
                               ImportSourceDialog.show(context: context, roll: roll);
+                            },
+                            onEditPressed: () {
+                              NewRollSheet.show(context, roll: roll);
                             },
                             onDeletePressed: () {
                               _confirmDeleteRoll(context, provider, roll);
