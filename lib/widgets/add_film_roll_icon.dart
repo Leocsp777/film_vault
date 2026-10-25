@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-/// 类似 [Icons.add_a_photo] 风格的「胶卷 + 左上角加号」紧凑组合图标
+/// 类似 [Icons.add_a_photo] 风格的「胶卷 + 左上角加号」组合图标
 ///
 /// 比例与普通相机图标完全一致（1:1 正方形），加号与胶卷紧凑重合交叠，
 /// 同时通过微弧形负空间剪裁（Scoop Cutout）保证重合处加号十字形态依然锐利清晰，绝不粘连发糊。
@@ -49,12 +49,12 @@ class _AddFilmRollPainter extends CustomPainter {
       ..strokeWidth = 1.9 * s
       ..strokeCap = StrokeCap.round;
 
-    // 1. 左上角加号 (+) 几何参数
-    final plusCenterX = 4.2 * s;
-    final plusCenterY = 4.2 * s;
+    // 1. 左上角加号 (+) 几何参数（往左和往上各平移 2px，更舒展独立）
+    final plusCenterX = 2.2 * s;
+    final plusCenterY = 2.2 * s;
     final plusArm = 2.4 * s;
 
-    // 2. 构建胶卷暗盒全集路径（与加号紧凑交叠）
+    // 2. 构建胶卷暗盒全集路径
     final canisterPath = Path();
 
     // 2.1 顶部卷轴小帽
@@ -69,7 +69,7 @@ class _AddFilmRollPainter extends CustomPainter {
       Radius.circular(0.6 * s),
     ));
 
-    // 2.3 暗盒金属圆柱筒身 (在左上角与加号自然紧凑交叠)
+    // 2.3 暗盒金属圆柱筒身
     canisterPath.addRRect(RRect.fromRectAndRadius(
       Rect.fromLTRB(5.4 * s, 3.6 * s, 11.6 * s, 15.8 * s),
       Radius.circular(1.6 * s),
@@ -104,7 +104,7 @@ class _AddFilmRollPainter extends CustomPainter {
     final cutoutMask = Path()
       ..addOval(Rect.fromCircle(
         center: Offset(plusCenterX, plusCenterY),
-        radius: plusArm + 1.5 * s,
+        radius: plusArm + 1.2 * s,
       ));
 
     // 从胶卷路径中差集减去齿孔
