@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
+enum _PickerMode { day, month, year }
+
 class FilmDatePickerDialog extends StatefulWidget {
   final DateTime initialDate;
   final DateTime firstDate;
@@ -35,6 +37,9 @@ class FilmDatePickerDialog extends StatefulWidget {
 
 class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
   late DateTime _selectedDate;
+  late DateTime _displayedMonth;
+  late ScrollController _yearScrollController;
+  _PickerMode _mode = _PickerMode.day;
 
   static const List<String> _weekdays = [
     '周一',
@@ -46,10 +51,59 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
     '周日',
   ];
 
+  static const List<String> _weekdayHeaders = [
+    '一',
+    '二',
+    '三',
+    '四',
+    '五',
+    '六',
+    '日',
+  ];
+
   @override
   void initState() {
     super.initState();
     _selectedDate = widget.initialDate;
+    _displayedMonth = DateTime(_selectedDate.year, _selectedDate.month, 1);
+
+    final initialYearIndex = _displayedMonth.year - widget.firstDate.year;
+    final initialRow = (initialYearIndex / 3).floor();
+    final initialOffset = (initialRow * 50.0) - 80.0;
+    _yearScrollController = ScrollController(
+      initialScrollOffset: initialOffset > 0 ? initialOffset : 0,
+    );
+  }
+
+  @override
+  void dispose() {
+    _yearScrollController.dispose();
+    super.dispose();
+  }
+
+  void _switchToYearMode() {
+    setState(() => _mode = _PickerMode.year);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_yearScrollController.hasClients) {
+        final yearIndex = _displayedMonth.year - widget.firstDate.year;
+        final row = (yearIndex / 3).floor();
+        final offset = (row * 50.0) - 80.0;
+        final max = _yearScrollController.position.maxScrollExtent;
+        _yearScrollController.jumpTo(offset.clamp(0.0, max));
+      }
+    });
+  }
+
+  void _goToPreviousMonth() {
+    setState(() {
+      _displayedMonth = DateTime(_displayedMonth.year, _displayedMonth.month - 1, 1);
+    });
+  }
+
+  void _goToNextMonth() {
+    setState(() {
+      _displayedMonth = DateTime(_displayedMonth.year, _displayedMonth.month + 1, 1);
+    });
   }
 
   @override
@@ -68,11 +122,11 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 左侧日期预览栏（月日第一行，周几第二行，第一行字号稍大）
+            // 左侧日期预览栏（月日完整排在一行，杜绝断行）
             Container(
-              width: 150,
+              width: 168,
               color: const Color(0xFF18181C),
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+              padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -85,24 +139,40 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  // 第一行：月日（字号稍大）
+                  // 所选年份
                   Text(
-                    '${_selectedDate.month}月${_selectedDate.day}日',
+                    '${_selectedDate.year}年',
                     style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
-                      height: 1.2,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  // 第二行：周几
+                  const SizedBox(height: 6),
+                  // 月日排在同一行，FittedBox 确保任何长宽度均单行自适应显示
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${_selectedDate.month}月${_selectedDate.day}日',
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textPrimary,
+                        letterSpacing: 0.3,
+                      ),
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  // 周几
                   Text(
                     weekdayStr,
                     style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.textSecondary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.amberGold,
                     ),
                   ),
                   const Spacer(),
@@ -116,44 +186,97 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
 
             // 右侧日历面板与操作按钮
             Container(
-              width: 330,
+              width: 336,
               color: AppTheme.darkSurface,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Theme(
-                    data: AppTheme.darkTheme.copyWith(
-                      colorScheme: const ColorScheme.dark(
-                        primary: AppTheme.amberGold,
-                        onPrimary: Colors.black,
-                        surface: AppTheme.darkSurface,
-                        onSurface: AppTheme.textPrimary,
-                      ),
-                      datePickerTheme: DatePickerThemeData(
-                        headerBackgroundColor: Colors.transparent,
-                        headerForegroundColor: AppTheme.textPrimary,
-                        todayForegroundColor: WidgetStateProperty.resolveWith((states) {
-                          if (states.contains(WidgetState.selected)) {
-                            return Colors.black;
-                          }
-                          return AppTheme.textPrimary;
-                        }),
-                        todayBorder: const BorderSide(color: AppTheme.amberGold, width: 1.2),
-                      ),
-                    ),
-                    child: CalendarDatePicker(
-                      initialDate: _selectedDate,
-                      firstDate: widget.firstDate,
-                      lastDate: widget.lastDate,
-                      onDateChanged: (newDate) {
-                        setState(() {
-                          _selectedDate = newDate;
-                        });
-                      },
+                  // 顶部导航栏 (年月下拉切换与快捷翻月)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                    child: Row(
+                      children: [
+                        InkWell(
+                          onTap: () {
+                            if (_mode == _PickerMode.day) {
+                              _switchToYearMode();
+                            } else if (_mode == _PickerMode.year) {
+                              setState(() => _mode = _PickerMode.day);
+                            } else {
+                              _switchToYearMode();
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _mode == _PickerMode.year
+                                      ? '${_displayedMonth.year}年'
+                                      : _mode == _PickerMode.month
+                                          ? '${_displayedMonth.year}年 选择月份'
+                                          : '${_displayedMonth.year}年${_displayedMonth.month}月',
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  _mode == _PickerMode.day
+                                      ? Icons.arrow_drop_down
+                                      : Icons.arrow_drop_up,
+                                  color: AppTheme.amberGold,
+                                  size: 20,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        if (_mode == _PickerMode.day) ...[
+                          IconButton(
+                            icon: const Icon(Icons.chevron_left, color: AppTheme.textSecondary, size: 20),
+                            tooltip: '上一月',
+                            onPressed: _goToPreviousMonth,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.chevron_right, color: AppTheme.textSecondary, size: 20),
+                            tooltip: '下一月',
+                            onPressed: _goToNextMonth,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                          ),
+                        ] else if (_mode == _PickerMode.month) ...[
+                          TextButton.icon(
+                            onPressed: _switchToYearMode,
+                            icon: const Icon(Icons.arrow_back, size: 14, color: AppTheme.amberGold),
+                            label: const Text('重选年份', style: TextStyle(color: AppTheme.amberGold, fontSize: 12)),
+                            style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
+
+                  const Divider(color: AppTheme.darkBorder, height: 1),
+
+                  // 内容主体区域（固定高度 260px，切换模式丝滑平稳）
+                  SizedBox(
+                    height: 260,
+                    child: _buildBody(),
+                  ),
+
+                  const Divider(color: AppTheme.darkBorder, height: 1),
+
+                  // 底部操作按钮
                   Padding(
-                    padding: const EdgeInsets.only(right: 16, bottom: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
@@ -180,6 +303,218 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    switch (_mode) {
+      case _PickerMode.year:
+        return _buildYearGrid();
+      case _PickerMode.month:
+        return _buildMonthGrid();
+      case _PickerMode.day:
+        return _buildDayGrid();
+    }
+  }
+
+  /// 1. 年份选择视图（点击年份直接跳转到月份选择）
+  Widget _buildYearGrid() {
+    final yearCount = widget.lastDate.year - widget.firstDate.year + 1;
+
+    return Scrollbar(
+      controller: _yearScrollController,
+      child: GridView.builder(
+        controller: _yearScrollController,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 2.1,
+        ),
+        itemCount: yearCount,
+        itemBuilder: (context, index) {
+          final year = widget.firstDate.year + index;
+          final isSelected = year == _displayedMonth.year;
+
+          return InkWell(
+            onTap: () {
+              setState(() {
+                _displayedMonth = DateTime(year, _displayedMonth.month, 1);
+                // 选定年份后，直接跳转至月份选择！
+                _mode = _PickerMode.month;
+              });
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: isSelected ? AppTheme.amberGold : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+                border: isSelected ? null : Border.all(color: AppTheme.darkBorder.withOpacity(0.4)),
+              ),
+              child: Text(
+                '$year年',
+                style: TextStyle(
+                  color: isSelected ? Colors.black : AppTheme.textPrimary,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// 2. 月份选择视图（点击月份直接跳转到具体日）
+  Widget _buildMonthGrid() {
+    return GridView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 2.1,
+      ),
+      itemCount: 12,
+      itemBuilder: (context, index) {
+        final month = index + 1;
+        final isSelected = _displayedMonth.year == _selectedDate.year && month == _selectedDate.month;
+
+        return InkWell(
+          onTap: () {
+            setState(() {
+              _displayedMonth = DateTime(_displayedMonth.year, month, 1);
+              // 同步更新选中日期，若原日期的日超出目标月总天数则取月末
+              final maxDay = DateTime(_displayedMonth.year, month + 1, 0).day;
+              final safeDay = _selectedDate.day.clamp(1, maxDay);
+              _selectedDate = DateTime(_displayedMonth.year, month, safeDay);
+              // 选定月份后，直接跳转至具体日选择！
+              _mode = _PickerMode.day;
+            });
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isSelected ? AppTheme.amberGold : AppTheme.darkSurfaceVariant,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isSelected ? AppTheme.amberGold : AppTheme.darkBorder,
+              ),
+            ),
+            child: Text(
+              '$month月',
+              style: TextStyle(
+                color: isSelected ? Colors.black : AppTheme.textPrimary,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// 3. 具体日选择视图 (日历星期与天数)
+  Widget _buildDayGrid() {
+    final firstWeekday = DateTime(_displayedMonth.year, _displayedMonth.month, 1).weekday; // 1 = 周一, 7 = 周日
+    final leadingEmptySlots = firstWeekday - 1;
+    final daysInMonth = DateTime(_displayedMonth.year, _displayedMonth.month + 1, 0).day;
+    final totalSlots = leadingEmptySlots + daysInMonth;
+
+    final now = DateTime.now();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Column(
+        children: [
+          // 星期表头
+          Row(
+            children: _weekdayHeaders.map((header) {
+              return Expanded(
+                child: Center(
+                  child: Text(
+                    header,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 6),
+          // 天数矩阵
+          Expanded(
+            child: GridView.builder(
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 7,
+                mainAxisSpacing: 4,
+                crossAxisSpacing: 4,
+                childAspectRatio: 1.15,
+              ),
+              itemCount: totalSlots,
+              itemBuilder: (context, index) {
+                if (index < leadingEmptySlots) {
+                  return const SizedBox.shrink();
+                }
+
+                final day = index - leadingEmptySlots + 1;
+                final date = DateTime(_displayedMonth.year, _displayedMonth.month, day);
+                final isSelected = date.year == _selectedDate.year &&
+                    date.month == _selectedDate.month &&
+                    date.day == _selectedDate.day;
+                final isToday = date.year == now.year && date.month == now.month && date.day == now.day;
+                final isOutOfRange = date.isBefore(widget.firstDate) || date.isAfter(widget.lastDate);
+
+                return InkWell(
+                  onTap: isOutOfRange
+                      ? null
+                      : () {
+                          setState(() {
+                            _selectedDate = date;
+                          });
+                        },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Center(
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isSelected ? AppTheme.amberGold : Colors.transparent,
+                        shape: BoxShape.circle,
+                        border: isToday && !isSelected
+                            ? Border.all(color: AppTheme.amberGold, width: 1.2)
+                            : null,
+                      ),
+                      child: Text(
+                        '$day',
+                        style: TextStyle(
+                          color: isOutOfRange
+                              ? AppTheme.textMuted.withOpacity(0.3)
+                              : isSelected
+                                  ? Colors.black
+                                  : AppTheme.textPrimary,
+                          fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.normal,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
