@@ -49,9 +49,9 @@ class _AddFilmRollPainter extends CustomPainter {
       ..strokeWidth = 1.9 * s
       ..strokeCap = StrokeCap.round;
 
-    // 1. 左上角加号 (+) 几何参数（往左和往上各平移 2px，更舒展独立）
-    final plusCenterX = 2.2 * s;
-    final plusCenterY = 2.2 * s;
+    // 1. 左上角加号 (+) 几何参数（往左和往上各移 0.5px）
+    final plusCenterX = 1.7 * s;
+    final plusCenterY = 1.7 * s;
     final plusArm = 2.4 * s;
 
     // 2. 构建胶卷暗盒全集路径
