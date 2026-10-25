@@ -32,10 +32,10 @@ class AddFilmRollIcon extends StatelessWidget {
               color: effectiveColor,
             ),
           ),
-          // 左上角加号徽标（与 Icons.add_a_photo 左上加号位置完全呼应，微调各向左上偏移 0.2px）
+          // 左上角加号徽标（往左和往上各偏移 0.3px）
           Positioned(
-            left: -0.2,
-            top: -0.2,
+            left: -0.3,
+            top: -0.3,
             child: Icon(
               Icons.add,
               size: size * 0.58,
