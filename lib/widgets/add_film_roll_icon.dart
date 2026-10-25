@@ -46,38 +46,38 @@ class _AddFilmRollPainter extends CustomPainter {
       ..style = PaintingStyle.fill
       ..isAntiAlias = true;
 
-    // 实心图形集合（胶卷暗盒、片头、以及融合在左肩上的加号）
+    // 实心图形集合（更具质感的加宽胶卷暗盒、片头、以及融合在左肩上的加号）
     final solidPath = Path();
 
-    // 1. 胶卷暗盒圆柱体主体
+    // 1. 胶卷暗盒圆柱体主体（适当加宽至 10.2，凸显 35mm 胶卷饱满厚实的金属暗盒质感）
     final canisterRect = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(4.5, 5.0, 8.5, 14.0),
-      const Radius.circular(1.2),
+      const Rect.fromLTWH(4.2, 5.0, 10.2, 14.0),
+      const Radius.circular(1.4),
     );
     solidPath.addRRect(canisterRect);
 
-    // 2. 顶部与底部轴芯凸起 (Spool Knobs)
+    // 2. 顶部与底部轴芯凸起 (Spool Knobs，随暗盒加宽居中自适应)
     final topKnob = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(6.8, 2.8, 4.0, 2.2),
-      const Radius.circular(0.6),
+      const Rect.fromLTWH(7.0, 2.8, 4.6, 2.2),
+      const Radius.circular(0.7),
     );
     solidPath.addRRect(topKnob);
 
     final bottomKnob = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(6.8, 19.0, 4.0, 2.2),
-      const Radius.circular(0.6),
+      const Rect.fromLTWH(7.0, 19.0, 4.6, 2.2),
+      const Radius.circular(0.7),
     );
     solidPath.addRRect(bottomKnob);
 
     // 3. 右侧拉出的底片片头 (Film Strip)
     final filmStrip = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(13.0, 7.5, 8.5, 9.0),
+      const Rect.fromLTWH(14.2, 7.5, 7.8, 9.0),
       const Radius.circular(1.0),
     );
     solidPath.addRRect(filmStrip);
 
     // 4. 左上角加号徽标（与 Icons.add_a_photo 融合设计完全一致）
-    // 横杠：从 x=0.8 贯穿至 x=7.2（其中 4.5~7.2 深入暗盒主体融合，0.8~4.5 突出在外）
+    // 横杠：从 x=0.8 贯穿至 x=7.2（其中 4.2~7.2 深入暗盒主体融合，0.8~4.2 突出在外）
     final hBar = RRect.fromRectAndRadius(
       const Rect.fromLTWH(0.8, 3.8, 6.4, 2.0),
       const Radius.circular(0.4),
@@ -86,7 +86,7 @@ class _AddFilmRollPainter extends CustomPainter {
 
     // 竖杠：从 y=1.6 贯穿至 y=8.0（其中 5.0~8.0 深入暗盒主体融合，1.6~5.0 突出在上）
     final vBar = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(3.0, 1.6, 2.0, 6.4),
+      const Rect.fromLTWH(2.8, 1.6, 2.0, 6.4),
       const Radius.circular(0.4),
     );
     solidPath.addRRect(vBar);
@@ -94,11 +94,11 @@ class _AddFilmRollPainter extends CustomPainter {
     // 5. 底片齿孔镂空（穿透显示底层按钮背景色，例如琥珀金背景）
     final holesPath = Path();
     holesPath.addRRect(RRect.fromRectAndRadius(
-      const Rect.fromLTWH(16.0, 9.0, 2.4, 2.4),
+      const Rect.fromLTWH(16.8, 9.0, 2.3, 2.3),
       const Radius.circular(0.4),
     ));
     holesPath.addRRect(RRect.fromRectAndRadius(
-      const Rect.fromLTWH(16.0, 12.6, 2.4, 2.4),
+      const Rect.fromLTWH(16.8, 12.6, 2.3, 2.3),
       const Radius.circular(0.4),
     ));
 
