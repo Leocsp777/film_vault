@@ -28,6 +28,7 @@ class FilmRoll {
   final DateTime startDate;    // 开始拍摄时间
   final String endLocation;    // 结束拍摄地点
   final String cameraModel;    // 所用相机型号 (如 Leica M6)
+  final String scanner;        // 扫描仪型号 (如 Noritsu HS-1800, Fuji Frontier SP-3000)
   final String notes;          // 备注栏
   final RollStatus status;     // 胶卷状态
   final String? coverPhotoPath;// 封面图路径
@@ -42,6 +43,7 @@ class FilmRoll {
     required this.startDate,
     required this.endLocation,
     required this.cameraModel,
+    this.scanner = '',
     this.notes = '',
     this.status = RollStatus.shooting,
     this.coverPhotoPath,
@@ -62,6 +64,7 @@ class FilmRoll {
       'startDate': startDate.toIso8601String(),
       'endLocation': endLocation,
       'cameraModel': cameraModel,
+      'scanner': scanner,
       'notes': notes,
       'status': status.name,
       'coverPhotoPath': coverPhotoPath,
@@ -84,6 +87,7 @@ class FilmRoll {
       startDate: DateTime.parse(json['startDate'] as String),
       endLocation: json['endLocation'] as String? ?? '',
       cameraModel: json['cameraModel'] as String? ?? '',
+      scanner: json['scanner'] as String? ?? '',
       notes: json['notes'] as String? ?? '',
       status: RollStatus.values.firstWhere(
         (s) => s.name == json['status'],
@@ -103,6 +107,7 @@ class FilmRoll {
     DateTime? startDate,
     String? endLocation,
     String? cameraModel,
+    String? scanner,
     String? notes,
     RollStatus? status,
     String? coverPhotoPath,
@@ -117,6 +122,7 @@ class FilmRoll {
       startDate: startDate ?? this.startDate,
       endLocation: endLocation ?? this.endLocation,
       cameraModel: cameraModel ?? this.cameraModel,
+      scanner: scanner ?? this.scanner,
       notes: notes ?? this.notes,
       status: status ?? this.status,
       coverPhotoPath: coverPhotoPath ?? this.coverPhotoPath,

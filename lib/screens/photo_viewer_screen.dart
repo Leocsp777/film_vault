@@ -421,7 +421,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                       ),
                       const SizedBox(width: 8),
                     ],
-                    if (currentRoll.cameraModel.isNotEmpty)
+                    if (currentRoll.cameraModel.isNotEmpty) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
@@ -432,6 +432,21 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                         child: Text(
                           currentRoll.cameraModel,
                           style: const TextStyle(color: AppTheme.textPrimary, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    if (currentRoll.scanner.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.darkSurfaceVariant,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: AppTheme.darkBorder),
+                        ),
+                        child: Text(
+                          '🖨️ ${currentRoll.scanner}',
+                          style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
                         ),
                       ),
                   ],

@@ -33,6 +33,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
   final _filmStockController = TextEditingController();
   final _cameraController = TextEditingController();
   final _locationController = TextEditingController();
+  final _scannerController = TextEditingController();
   final _notesController = TextEditingController();
 
   String _selectedFormatId = '135_full';
@@ -229,11 +230,23 @@ class _NewRollSheetState extends State<NewRollSheet> {
     'Rodinal 1:50 稀释',
   ];
 
+  // 3. 常见底片扫描仪预设型号 (点击可一键点选)
+  final List<String> _scannerPresets = [
+    'Noritsu HS-1800',
+    'Fuji Frontier SP-3000',
+    'Fuji Frontier SP-500',
+    'Epson Perfection V850 Pro',
+    'Nikon Coolscan 5000 ED',
+    'Hasselblad Flextight X5',
+    '数码翻拍 (Camera Scan)',
+  ];
+
   @override
   void dispose() {
     _filmStockController.dispose();
     _cameraController.dispose();
     _locationController.dispose();
+    _scannerController.dispose();
     _notesController.dispose();
     super.dispose();
   }
@@ -279,6 +292,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
         startDate: _startDate,
         endLocation: _locationController.text,
         cameraModel: _cameraController.text,
+        scanner: _scannerController.text,
         notes: _notesController.text,
       );
 
@@ -612,7 +626,63 @@ class _NewRollSheetState extends State<NewRollSheet> {
 
                     const SizedBox(height: 18),
 
-                    // 6. 备注栏 (Notes)
+                    // 6. 底片扫描仪 (Scanner)
+                    _buildSectionHeader('底片扫描仪', '记录本卷胶卷扫描所使用的扫描仪型号（如 Noritsu HS-1800、SP-3000）'),
+                    const SizedBox(height: 8),
+                    // 常用扫描仪快捷点选标签
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: _scannerPresets.map((scanner) {
+                        final isSelected = _scannerController.text.trim() == scanner;
+                        return ActionChip(
+                          avatar: Icon(
+                            Icons.scanner_outlined,
+                            size: 13,
+                            color: isSelected ? Colors.black : AppTheme.amberGold,
+                          ),
+                          label: Text(
+                            scanner,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isSelected ? Colors.black : AppTheme.textPrimary,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            ),
+                          ),
+                          backgroundColor: isSelected ? AppTheme.amberGold : AppTheme.darkSurfaceVariant,
+                          side: BorderSide(color: isSelected ? AppTheme.amberGold : AppTheme.darkBorder),
+                          onPressed: () {
+                            setState(() {
+                              if (isSelected) {
+                                _scannerController.clear();
+                              } else {
+                                _scannerController.text = scanner;
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _scannerController,
+                      style: const TextStyle(color: AppTheme.textPrimary),
+                      decoration: InputDecoration(
+                        hintText: '如: Noritsu HS-1800 / Fuji Frontier SP-3000 / Epson V850',
+                        prefixIcon: const Icon(Icons.scanner_outlined, color: AppTheme.amberGold, size: 22),
+                        suffixIcon: _scannerController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
+                                onPressed: () => setState(() => _scannerController.clear()),
+                              )
+                            : null,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+
+                    const SizedBox(height: 18),
+
+                    // 7. 备注栏 (Notes)
                     _buildSectionHeader('备注栏', '点击下方标签可一键追加拍摄与冲洗参数，亦可自由编辑多行文字'),
                     const SizedBox(height: 8),
                     // 常用参数追加标签
