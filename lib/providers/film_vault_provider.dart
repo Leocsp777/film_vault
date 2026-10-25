@@ -483,7 +483,7 @@ class FilmVaultProvider extends ChangeNotifier {
     return migratedCount;
   }
 
-  /// 一键开启绿色便携模式（方案 B：底片存储跟随当前软件所在目录）
+  /// 一键开启绿色便携模式（底片存储跟随当前软件所在目录）
   Future<int> enablePortableMode({bool migrateExisting = true}) async {
     int migratedCount = 0;
     _portableStoragePath = await _storageService.getPortableStoragePath();

@@ -52,7 +52,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
     }
   }
 
-  /// 一键开启绿色便携模式（方案 B）
+  /// 一键开启绿色便携模式
   Future<void> _enablePortableMode(BuildContext context, FilmVaultProvider provider) async {
     final portablePath = provider.portableStoragePath.isNotEmpty
         ? provider.portableStoragePath
@@ -75,7 +75,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
             children: [
               Icon(Icons.backpack_outlined, color: AppTheme.amberGold, size: 22),
               SizedBox(width: 10),
-              Text('开启绿色便携模式 (方案 B)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16)),
+              Text('开启绿色便携模式', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16)),
             ],
           ),
           content: Column(
@@ -336,7 +336,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            '支持绿色便携模式 (方案 B)、自定义磁盘分区或系统默认路径',
+                            '支持绿色便携模式、自定义磁盘分区或系统默认路径',
                             style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
                           ),
                         ],
@@ -524,7 +524,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                     runSpacing: 10,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      // 一键开启便携模式按钮 (方案 B)
+                      // 一键开启便携模式按钮
                       if (isPortable)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -549,7 +549,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                         ElevatedButton.icon(
                           onPressed: () => _enablePortableMode(context, provider),
                           icon: const Icon(Icons.backpack_outlined, size: 16),
-                          label: const Text('🎒 一键开启便携模式 (方案 B)'),
+                          label: const Text('一键开启便携模式'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.amberGold,
                             foregroundColor: Colors.black,
@@ -632,7 +632,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                       ),
                       SizedBox(height: 6),
                       Text(
-                        '• 🎒 绿色便携模式 (方案 B)：底片库自动保存在软件执行目录旁的 FilmVaultData/photos。无论把软件放在 D 盘还是直接放进移动硬盘或 U 盘，插到任何电脑都能随拷随走，绝不占用系统盘！\n• 📁 自定义文件夹：可将底片单独指定存放在电脑任意指定分区或外接 NAS / 高速移动固态硬盘（PSSD）中。',
+                        '• 🎒 绿色便携模式：底片库自动保存在软件执行目录旁的 FilmVaultData/photos。无论把软件放在 D 盘还是直接放进移动硬盘或 U 盘，插到任何电脑都能随拷随走，绝不占用系统盘！\n• 📁 自定义文件夹：可将底片单独指定存放在电脑任意指定分区或外接 NAS / 高速移动固态硬盘（PSSD）中。',
                         style: TextStyle(
                           fontSize: 11,
                           color: AppTheme.textSecondary,
