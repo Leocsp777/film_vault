@@ -26,8 +26,10 @@ class FilmVaultProvider extends ChangeNotifier {
 
   List<FilmRoll> _rolls = [];
   List<UserCamera> _cameras = [];
+  StorageMode _storageMode = StorageMode.defaultSandbox;
   String? _customStoragePath;
   String _defaultStoragePath = '';
+  String _portableStoragePath = '';
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -42,14 +44,30 @@ class FilmVaultProvider extends ChangeNotifier {
 
   List<FilmRoll> get rolls => List.unmodifiable(_rolls);
   List<UserCamera> get cameras => List.unmodifiable(_cameras);
+  StorageService get storageService => _storageService;
+  StorageMode get storageMode => _storageMode;
+  bool get isPortableMode => _storageMode == StorageMode.portable;
+  bool get isCustomMode => _storageMode == StorageMode.custom;
+  bool get isDefaultMode => _storageMode == StorageMode.defaultSandbox;
   String? get customStoragePath => _customStoragePath;
   String get defaultStoragePath => _defaultStoragePath;
-  String get effectiveStoragePath =>
-      (_customStoragePath != null && _customStoragePath!.isNotEmpty)
-          ? _customStoragePath!
-          : _defaultStoragePath;
+  String get portableStoragePath => _portableStoragePath;
+  String get effectiveStoragePath {
+    switch (_storageMode) {
+      case StorageMode.portable:
+        return _portableStoragePath;
+      case StorageMode.custom:
+        return (_customStoragePath != null && _customStoragePath!.isNotEmpty)
+            ? _customStoragePath!
+            : _defaultStoragePath;
+      case StorageMode.defaultSandbox:
+        return _defaultStoragePath;
+    }
+  }
   bool get hasCustomStoragePath =>
-      _customStoragePath != null && _customStoragePath!.isNotEmpty;
+      _storageMode == StorageMode.custom &&
+      _customStoragePath != null &&
+      _customStoragePath!.isNotEmpty;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
@@ -61,8 +79,44 @@ class FilmVaultProvider extends ChangeNotifier {
     try {
       _rolls = await _storageService.loadRolls();
       _cameras = await _storageService.loadCameras();
+      _storageMode = await _storageService.getStorageMode();
+      _portableStoragePath = await _storageService.getPortableStoragePath();
       _customStoragePath = await _storageService.getCustomStoragePath();
       _defaultStoragePath = await _storageService.getDefaultStoragePath();
+
+      // 便携模式自愈：若软件移动了目录或盘符发生变动，自动修复底片路径
+      if (!kIsWeb && _storageMode == StorageMode.portable && _portableStoragePath.isNotEmpty) {
+        bool autoHealed = false;
+        final List<FilmRoll> healedRolls = [];
+        for (final roll in _rolls) {
+          final List<FilmPhoto> healedPhotos = [];
+          String? healedCover = roll.coverPhotoPath;
+          for (final photo in roll.photos) {
+            final curFile = File(photo.filePath);
+            if (!curFile.existsSync()) {
+              final fileName = p.basename(photo.filePath);
+              final candidatePath = p.join(_portableStoragePath, roll.id, fileName);
+              if (File(candidatePath).existsSync()) {
+                healedPhotos.add(photo.copyWith(filePath: candidatePath));
+                if (roll.coverPhotoPath == photo.filePath) {
+                  healedCover = candidatePath;
+                }
+                autoHealed = true;
+                continue;
+              }
+            }
+            healedPhotos.add(photo);
+          }
+          healedRolls.add(roll.copyWith(
+            photos: healedPhotos,
+            coverPhotoPath: healedCover,
+          ));
+        }
+        if (autoHealed) {
+          _rolls = healedRolls;
+          await _storageService.saveRolls(_rolls);
+        }
+      }
 
       // 如果尚未保存过相机，但已有胶卷记录了相机型号，则自动收录到用户相机库
       if (_cameras.isEmpty && _rolls.isNotEmpty) {
@@ -370,7 +424,82 @@ class FilmVaultProvider extends ChangeNotifier {
     return result;
   }
 
-  /// 更新底片存储路径，可选择是否自动同步迁移已有的底片文件
+  /// 底片文件自动安全复制迁移辅助函数
+  Future<int> _migratePhotosTo(String targetPath) async {
+    if (kIsWeb) return 0;
+    int migratedCount = 0;
+    final List<FilmRoll> updatedRolls = [];
+
+    for (final roll in _rolls) {
+      final targetRollDir = Directory(p.join(targetPath, roll.id));
+      if (!await targetRollDir.exists()) {
+        await targetRollDir.create(recursive: true);
+      }
+
+      final List<FilmPhoto> updatedPhotos = [];
+      String? newCoverPath = roll.coverPhotoPath;
+
+      for (final photo in roll.photos) {
+        final oldFile = File(photo.filePath);
+        if (await oldFile.exists()) {
+          final fileName = p.basename(photo.filePath);
+          final newFilePath = p.join(targetRollDir.path, fileName);
+          try {
+            if (oldFile.path != newFilePath) {
+              await oldFile.copy(newFilePath);
+              migratedCount++;
+            }
+            updatedPhotos.add(photo.copyWith(filePath: newFilePath));
+            if (roll.coverPhotoPath == photo.filePath) {
+              newCoverPath = newFilePath;
+            }
+          } catch (e) {
+            debugPrint('Error migrating photo ${photo.id}: $e');
+            updatedPhotos.add(photo);
+          }
+        } else {
+          // 若原路径不存在，检查新目标目录是否已有同名文件
+          final fileName = p.basename(photo.filePath);
+          final candidatePath = p.join(targetRollDir.path, fileName);
+          if (await File(candidatePath).exists()) {
+            updatedPhotos.add(photo.copyWith(filePath: candidatePath));
+            if (roll.coverPhotoPath == photo.filePath) {
+              newCoverPath = candidatePath;
+            }
+          } else {
+            updatedPhotos.add(photo);
+          }
+        }
+      }
+
+      updatedRolls.add(roll.copyWith(
+        photos: updatedPhotos,
+        coverPhotoPath: newCoverPath,
+      ));
+    }
+
+    _rolls = updatedRolls;
+    await _storageService.saveRolls(_rolls);
+    return migratedCount;
+  }
+
+  /// 一键开启绿色便携模式（方案 B：底片存储跟随当前软件所在目录）
+  Future<int> enablePortableMode({bool migrateExisting = true}) async {
+    int migratedCount = 0;
+    _portableStoragePath = await _storageService.getPortableStoragePath();
+
+    if (!kIsWeb && migrateExisting && _portableStoragePath.isNotEmpty) {
+      migratedCount = await _migratePhotosTo(_portableStoragePath);
+    }
+
+    _storageMode = StorageMode.portable;
+    await _storageService.setStorageMode(StorageMode.portable);
+    notifyListeners();
+
+    return migratedCount;
+  }
+
+  /// 更新自定义底片存储路径，可选择是否自动同步迁移已有的底片文件
   Future<int> updateStoragePath(String newPath, {bool migrateExisting = true}) async {
     final trimmedPath = newPath.trim();
     if (trimmedPath.isEmpty) return 0;
@@ -378,52 +507,13 @@ class FilmVaultProvider extends ChangeNotifier {
     int migratedCount = 0;
 
     if (!kIsWeb && migrateExisting) {
-      final List<FilmRoll> updatedRolls = [];
-
-      for (final roll in _rolls) {
-        final targetRollDir = Directory(p.join(trimmedPath, roll.id));
-        if (!await targetRollDir.exists()) {
-          await targetRollDir.create(recursive: true);
-        }
-
-        final List<FilmPhoto> updatedPhotos = [];
-        String? newCoverPath = roll.coverPhotoPath;
-
-        for (final photo in roll.photos) {
-          final oldFile = File(photo.filePath);
-          if (await oldFile.exists()) {
-            final fileName = p.basename(photo.filePath);
-            final newFilePath = p.join(targetRollDir.path, fileName);
-            try {
-              if (oldFile.path != newFilePath) {
-                await oldFile.copy(newFilePath);
-                migratedCount++;
-              }
-              updatedPhotos.add(photo.copyWith(filePath: newFilePath));
-              if (roll.coverPhotoPath == photo.filePath) {
-                newCoverPath = newFilePath;
-              }
-            } catch (e) {
-              debugPrint('Error migrating photo ${photo.id}: $e');
-              updatedPhotos.add(photo);
-            }
-          } else {
-            updatedPhotos.add(photo);
-          }
-        }
-
-        updatedRolls.add(roll.copyWith(
-          photos: updatedPhotos,
-          coverPhotoPath: newCoverPath,
-        ));
-      }
-
-      _rolls = updatedRolls;
-      await _storageService.saveRolls(_rolls);
+      migratedCount = await _migratePhotosTo(trimmedPath);
     }
 
     _customStoragePath = trimmedPath;
+    _storageMode = StorageMode.custom;
     await _storageService.setCustomStoragePath(trimmedPath);
+    await _storageService.setStorageMode(StorageMode.custom);
     notifyListeners();
 
     return migratedCount;
@@ -432,7 +522,9 @@ class FilmVaultProvider extends ChangeNotifier {
   /// 恢复系统默认存储路径
   Future<void> resetStoragePath() async {
     _customStoragePath = null;
+    _storageMode = StorageMode.defaultSandbox;
     await _storageService.setCustomStoragePath(null);
+    await _storageService.setStorageMode(StorageMode.defaultSandbox);
     notifyListeners();
   }
 }
