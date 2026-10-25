@@ -1,4 +1,7 @@
+import 'dart:io' show Directory, File;
+import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 import '../models/film_photo.dart';
 import '../models/film_roll.dart';
@@ -23,6 +26,8 @@ class FilmVaultProvider extends ChangeNotifier {
 
   List<FilmRoll> _rolls = [];
   List<UserCamera> _cameras = [];
+  String? _customStoragePath;
+  String _defaultStoragePath = '';
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -37,6 +42,14 @@ class FilmVaultProvider extends ChangeNotifier {
 
   List<FilmRoll> get rolls => List.unmodifiable(_rolls);
   List<UserCamera> get cameras => List.unmodifiable(_cameras);
+  String? get customStoragePath => _customStoragePath;
+  String get defaultStoragePath => _defaultStoragePath;
+  String get effectiveStoragePath =>
+      (_customStoragePath != null && _customStoragePath!.isNotEmpty)
+          ? _customStoragePath!
+          : _defaultStoragePath;
+  bool get hasCustomStoragePath =>
+      _customStoragePath != null && _customStoragePath!.isNotEmpty;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
@@ -48,6 +61,8 @@ class FilmVaultProvider extends ChangeNotifier {
     try {
       _rolls = await _storageService.loadRolls();
       _cameras = await _storageService.loadCameras();
+      _customStoragePath = await _storageService.getCustomStoragePath();
+      _defaultStoragePath = await _storageService.getDefaultStoragePath();
 
       // 如果尚未保存过相机，但已有胶卷记录了相机型号，则自动收录到用户相机库
       if (_cameras.isEmpty && _rolls.isNotEmpty) {
@@ -353,5 +368,71 @@ class FilmVaultProvider extends ChangeNotifier {
     }
 
     return result;
+  }
+
+  /// 更新底片存储路径，可选择是否自动同步迁移已有的底片文件
+  Future<int> updateStoragePath(String newPath, {bool migrateExisting = true}) async {
+    final trimmedPath = newPath.trim();
+    if (trimmedPath.isEmpty) return 0;
+
+    int migratedCount = 0;
+
+    if (!kIsWeb && migrateExisting) {
+      final List<FilmRoll> updatedRolls = [];
+
+      for (final roll in _rolls) {
+        final targetRollDir = Directory(p.join(trimmedPath, roll.id));
+        if (!await targetRollDir.exists()) {
+          await targetRollDir.create(recursive: true);
+        }
+
+        final List<FilmPhoto> updatedPhotos = [];
+        String? newCoverPath = roll.coverPhotoPath;
+
+        for (final photo in roll.photos) {
+          final oldFile = File(photo.filePath);
+          if (await oldFile.exists()) {
+            final fileName = p.basename(photo.filePath);
+            final newFilePath = p.join(targetRollDir.path, fileName);
+            try {
+              if (oldFile.path != newFilePath) {
+                await oldFile.copy(newFilePath);
+                migratedCount++;
+              }
+              updatedPhotos.add(photo.copyWith(filePath: newFilePath));
+              if (roll.coverPhotoPath == photo.filePath) {
+                newCoverPath = newFilePath;
+              }
+            } catch (e) {
+              debugPrint('Error migrating photo ${photo.id}: $e');
+              updatedPhotos.add(photo);
+            }
+          } else {
+            updatedPhotos.add(photo);
+          }
+        }
+
+        updatedRolls.add(roll.copyWith(
+          photos: updatedPhotos,
+          coverPhotoPath: newCoverPath,
+        ));
+      }
+
+      _rolls = updatedRolls;
+      await _storageService.saveRolls(_rolls);
+    }
+
+    _customStoragePath = trimmedPath;
+    await _storageService.setCustomStoragePath(trimmedPath);
+    notifyListeners();
+
+    return migratedCount;
+  }
+
+  /// 恢复系统默认存储路径
+  Future<void> resetStoragePath() async {
+    _customStoragePath = null;
+    await _storageService.setCustomStoragePath(null);
+    notifyListeners();
   }
 }

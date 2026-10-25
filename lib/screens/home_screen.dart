@@ -9,6 +9,7 @@ import '../widgets/add_film_roll_icon.dart';
 import '../widgets/camera_card.dart';
 import '../widgets/film_card.dart';
 import '../widgets/import_source_dialog.dart';
+import '../widgets/storage_settings_dialog.dart';
 import 'camera_detail_screen.dart';
 import 'new_roll_sheet.dart';
 import 'roll_detail_screen.dart';
@@ -60,6 +61,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          // 底片存储路径设置
+          IconButton(
+            icon: const Icon(
+              Icons.storage_outlined,
+              color: AppTheme.amberGold,
+              size: 20,
+            ),
+            tooltip: '底片存储路径设置',
+            onPressed: () => StorageSettingsDialog.show(context),
+          ),
           // 互补的快捷小按钮：处于胶卷页时快捷添加相机，处于相机页时快捷打开新卷
           IconButton(
             icon: Icon(

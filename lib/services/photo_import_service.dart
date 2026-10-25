@@ -84,14 +84,21 @@ class PhotoImportService {
   }) async {
     final List<FilmPhoto> importedPhotos = [];
     int currentFrame = startingFrameNumber;
+    final effectiveBaseDir = await _storageService.getEffectiveStoragePath();
 
     for (final srcPath in filePaths) {
       try {
         final originalName = p.basename(srcPath);
         final photoId = _uuid.v4();
 
-        // 统一在本地胶卷沙盒内保留副本，防止原图被移动或清理（方式 A）
-        final savedPath = await savePhotoFile(srcPath, rollId, currentFrame, photoId);
+        // 统一在本地底片库内保留副本，防止原图被移动或清理
+        final savedPath = await savePhotoFile(
+          srcPath,
+          rollId,
+          currentFrame,
+          photoId,
+          baseDir: effectiveBaseDir,
+        );
 
         final photo = FilmPhoto(
           id: photoId,
