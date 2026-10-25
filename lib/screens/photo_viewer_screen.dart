@@ -178,6 +178,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
 
     final safeIndex = _currentIndex.clamp(0, photos.length - 1);
     final currentPhoto = photos[safeIndex];
+    final isCover = currentRoll.coverPhotoPath == currentPhoto.filePath;
 
     final dateStr = currentPhoto.captureDate != null
         ? DateFormat('yyyy-MM-dd HH:mm').format(currentPhoto.captureDate!)
@@ -197,6 +198,40 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
             style: const TextStyle(fontSize: 16, color: Colors.white),
           ),
           actions: [
+            IconButton(
+              icon: Icon(
+                isCover ? Icons.bookmark : Icons.bookmark_add_outlined,
+                color: isCover ? AppTheme.amberGold : Colors.white70,
+                size: 22,
+              ),
+              tooltip: isCover ? '当前已是胶卷封面' : '设为胶卷封面',
+              onPressed: isCover
+                  ? null
+                  : () async {
+                      await provider.setCoverPhoto(
+                        rollId: currentRoll.id,
+                        photoPath: currentPhoto.filePath,
+                      );
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: AppTheme.darkSurfaceVariant,
+                            content: Row(
+                              children: [
+                                const Icon(Icons.check_circle, color: AppTheme.amberGold, size: 20),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '已将 #${currentPhoto.frameNumber.toString().padLeft(2, '0')} 设为胶卷封面，将在主页卡片呈现',
+                                  style: const TextStyle(color: AppTheme.textPrimary),
+                                ),
+                              ],
+                            ),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                    },
+            ),
             if (currentPhoto.rotation != 0)
               TextButton(
                 onPressed: () => _resetRotation(currentRoll, currentPhoto),

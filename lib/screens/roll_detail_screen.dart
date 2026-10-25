@@ -215,13 +215,33 @@ class RollDetailScreen extends StatelessWidget {
                       (context, index) {
                         final photo = photos[index];
                         final isCover = roll.coverPhotoPath == photo.filePath;
+                        Offset tapPosition = Offset.zero;
 
                         return InkWell(
+                          onTapDown: (details) => tapPosition = details.globalPosition,
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => PhotoViewerScreen(roll: roll, photo: photo),
                               ),
+                            );
+                          },
+                          onSecondaryTapDown: (details) {
+                            _showPhotoContextMenu(
+                              context: context,
+                              globalPosition: details.globalPosition,
+                              roll: roll,
+                              photo: photo,
+                              isCover: isCover,
+                            );
+                          },
+                          onLongPress: () {
+                            _showPhotoContextMenu(
+                              context: context,
+                              globalPosition: tapPosition,
+                              roll: roll,
+                              photo: photo,
+                              isCover: isCover,
                             );
                           },
                           borderRadius: BorderRadius.circular(16),
@@ -332,6 +352,171 @@ class RollDetailScreen extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  /// 弹出底片右键/长按快捷操作菜单
+  void _showPhotoContextMenu({
+    required BuildContext context,
+    required Offset globalPosition,
+    required FilmRoll roll,
+    required FilmPhoto photo,
+    required bool isCover,
+  }) async {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (overlay == null) return;
+
+    Offset targetPosition = globalPosition;
+    if (targetPosition == Offset.zero) {
+      final itemBox = context.findRenderObject() as RenderBox?;
+      if (itemBox != null) {
+        targetPosition = itemBox.localToGlobal(itemBox.size.center(Offset.zero));
+      }
+    }
+
+    final position = RelativeRect.fromRect(
+      Rect.fromPoints(targetPosition, targetPosition),
+      Offset.zero & overlay.size,
+    );
+
+    final selected = await showMenu<String>(
+      context: context,
+      position: position,
+      color: AppTheme.darkSurfaceVariant,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppTheme.darkBorder),
+      ),
+      elevation: 8,
+      items: [
+        PopupMenuItem<String>(
+          value: 'set_cover',
+          enabled: !isCover,
+          child: Row(
+            children: [
+              Icon(
+                isCover ? Icons.bookmark : Icons.bookmark_add_outlined,
+                size: 18,
+                color: isCover ? AppTheme.amberGold : AppTheme.amberGold,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                isCover ? '已是胶卷封面' : '设为胶卷封面',
+                style: TextStyle(
+                  color: isCover ? AppTheme.amberGold : AppTheme.textPrimary,
+                  fontSize: 13,
+                  fontWeight: isCover ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(height: 8),
+        const PopupMenuItem<String>(
+          value: 'view',
+          child: Row(
+            children: [
+              Icon(Icons.fullscreen_outlined, size: 18, color: AppTheme.textSecondary),
+              SizedBox(width: 10),
+              Text('全屏查看底片', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13)),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'delete',
+          child: Row(
+            children: [
+              Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+              SizedBox(width: 10),
+              Text('删除此底片', style: TextStyle(color: Colors.redAccent, fontSize: 13)),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    if (!context.mounted || selected == null) return;
+
+    final provider = context.read<FilmVaultProvider>();
+    if (selected == 'set_cover') {
+      await provider.setCoverPhoto(rollId: roll.id, photoPath: photo.filePath);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppTheme.darkSurfaceVariant,
+            content: Row(
+              children: [
+                const Icon(Icons.check_circle, color: AppTheme.amberGold, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  '已将 #${photo.frameNumber.toString().padLeft(2, '0')} 设为胶卷封面，将在主页卡片呈现',
+                  style: const TextStyle(color: AppTheme.textPrimary),
+                ),
+              ],
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } else if (selected == 'view') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PhotoViewerScreen(roll: roll, photo: photo),
+        ),
+      );
+    } else if (selected == 'delete') {
+      _confirmDeletePhoto(context, provider, roll, photo);
+    }
+  }
+
+  void _confirmDeletePhoto(
+    BuildContext context,
+    FilmVaultProvider provider,
+    FilmRoll roll,
+    FilmPhoto photo,
+  ) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.darkSurface,
+        title: const Text('确认删除此底片？', style: TextStyle(color: AppTheme.textPrimary)),
+        content: Text(
+          '将从本卷中删除 #${photo.frameNumber.toString().padLeft(2, '0')} 底片。\n此操作不可撤销。',
+          style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.5),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppTheme.darkBorder),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await provider.deletePhoto(rollId: roll.id, photoId: photo.id);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    backgroundColor: AppTheme.darkSurfaceVariant,
+                    content: Text(
+                      '已删除底片 #${photo.frameNumber.toString().padLeft(2, '0')}',
+                      style: const TextStyle(color: AppTheme.textPrimary),
+                    ),
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
     );
   }
 }
