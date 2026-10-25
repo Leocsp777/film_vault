@@ -88,7 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
               },
               icon: _selectedTab == 0
-                  ? const AddFilmRollIcon(size: 18)
+                  ? const Icon(Icons.camera_roll_outlined, size: 18)
                   : const Icon(Icons.add_a_photo, size: 18),
               label: Text(_selectedTab == 0 ? '打开新卷' : '添加相机'),
               style: ElevatedButton.styleFrom(
@@ -523,7 +523,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: () => NewRollSheet.show(context),
-              icon: const AddFilmRollIcon(size: 18),
+              icon: const Icon(Icons.camera_roll_outlined, size: 18),
               label: const Text('打开新卷'),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
