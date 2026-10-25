@@ -539,7 +539,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 20),
             const Text(
-              '机库中还没有添加任何相机',
+              '还没有添加任何相机',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -548,7 +548,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              '添加你的胶片相机，即可按相机归类查看每部机器拍摄的底片，并在开启新卷时一键点选快捷标签',
+              '添加你的相机，即可按相机归类查看底片，并在开启新卷时一键点选快捷标签',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: AppTheme.textMuted, height: 1.5),
             ),
