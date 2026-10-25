@@ -5,6 +5,7 @@ import '../models/user_camera.dart';
 import '../providers/film_vault_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/add_camera_dialog.dart';
+import '../widgets/add_film_roll_icon.dart';
 import '../widgets/camera_card.dart';
 import '../widgets/film_card.dart';
 import '../widgets/import_source_dialog.dart';
@@ -86,7 +87,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   AddCameraDialog.show(context);
                 }
               },
-              icon: Icon(_selectedTab == 0 ? Icons.camera_roll : Icons.add_a_photo, size: 18),
+              icon: _selectedTab == 0
+                  ? const AddFilmRollIcon(size: 18)
+                  : const Icon(Icons.add_a_photo, size: 18),
               label: Text(_selectedTab == 0 ? '打开新卷' : '添加相机'),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -508,7 +511,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: () => NewRollSheet.show(context),
-              icon: const Icon(Icons.camera_roll, size: 18),
+              icon: const AddFilmRollIcon(size: 18),
               label: const Text('打开新卷'),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
