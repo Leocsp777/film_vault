@@ -18,6 +18,7 @@ class StorageService {
   static const String _camerasStorageKey = 'film_vault_user_cameras';
   static const String _storageModeKey = 'film_vault_storage_mode';
   static const String _customStoragePathKey = 'film_vault_custom_storage_path';
+  static const String _rollSortOrderKey = 'film_vault_roll_sort_order';
 
   /// 加载所有保存的胶卷数据 (支持 Web、Android、iOS、macOS、Windows)
   Future<List<FilmRoll>> loadRolls() async {
@@ -29,13 +30,40 @@ class StorageService {
       }
 
       final List<dynamic> decoded = jsonDecode(content);
-      return decoded
+      final rolls = decoded
           .map((item) => FilmRoll.fromJson(item as Map<String, dynamic>))
-          .toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          .toList();
+
+      // 默认按日期从晚到早排列（最新在前）；若日期相同，按录入时间倒序
+      rolls.sort((a, b) {
+        final cmp = b.startDate.compareTo(a.startDate);
+        if (cmp != 0) return cmp;
+        return b.createdAt.compareTo(a.createdAt);
+      });
+      return rolls;
     } catch (e) {
       debugPrint('Error loading film rolls: $e');
       return [];
+    }
+  }
+
+  /// 获取保存的胶卷排序偏好设置
+  Future<String> getRollSortOrder() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString(_rollSortOrderKey) ?? 'dateDesc';
+    } catch (_) {
+      return 'dateDesc';
+    }
+  }
+
+  /// 保存胶卷排序偏好设置
+  Future<void> setRollSortOrder(String order) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_rollSortOrderKey, order);
+    } catch (e) {
+      debugPrint('Error saving roll sort order: $e');
     }
   }
 

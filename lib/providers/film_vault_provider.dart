@@ -19,6 +19,13 @@ class CameraPhotoItem {
   });
 }
 
+enum RollSortOrder {
+  dateDesc,      // 日期从晚到早 (最新拍摄/添加日期在前 · 默认)
+  dateAsc,       // 日期从早到晚 (最早拍摄/添加日期在前)
+  createdDesc,   // 录入时间从晚到早 (最近添加到软件在前)
+  createdAsc,    // 录入时间从早到晚 (最早添加到软件在前)
+}
+
 class FilmVaultProvider extends ChangeNotifier {
   final StorageService _storageService;
   final PhotoImportService _importService;
@@ -27,6 +34,7 @@ class FilmVaultProvider extends ChangeNotifier {
   List<FilmRoll> _rolls = [];
   List<UserCamera> _cameras = [];
   StorageMode _storageMode = StorageMode.defaultSandbox;
+  RollSortOrder _rollSortOrder = RollSortOrder.dateDesc;
   String? _customStoragePath;
   String _defaultStoragePath = '';
   String _portableStoragePath = '';
@@ -46,6 +54,21 @@ class FilmVaultProvider extends ChangeNotifier {
   List<UserCamera> get cameras => List.unmodifiable(_cameras);
   StorageService get storageService => _storageService;
   StorageMode get storageMode => _storageMode;
+  RollSortOrder get rollSortOrder => _rollSortOrder;
+
+  String get rollSortOrderLabel {
+    switch (_rollSortOrder) {
+      case RollSortOrder.dateDesc:
+        return '日期从晚到早';
+      case RollSortOrder.dateAsc:
+        return '日期从早到晚';
+      case RollSortOrder.createdDesc:
+        return '添加从晚到早';
+      case RollSortOrder.createdAsc:
+        return '添加从早到晚';
+    }
+  }
+
   bool get isPortableMode => _storageMode == StorageMode.portable;
   bool get isCustomMode => _storageMode == StorageMode.custom;
   bool get isDefaultMode => _storageMode == StorageMode.defaultSandbox;
@@ -71,6 +94,40 @@ class FilmVaultProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
+  /// 对胶卷列表应用当前的排序规则
+  void _sortRolls() {
+    switch (_rollSortOrder) {
+      case RollSortOrder.dateDesc:
+        _rolls.sort((a, b) {
+          final cmp = b.startDate.compareTo(a.startDate);
+          if (cmp != 0) return cmp;
+          return b.createdAt.compareTo(a.createdAt);
+        });
+        break;
+      case RollSortOrder.dateAsc:
+        _rolls.sort((a, b) {
+          final cmp = a.startDate.compareTo(b.startDate);
+          if (cmp != 0) return cmp;
+          return a.createdAt.compareTo(b.createdAt);
+        });
+        break;
+      case RollSortOrder.createdDesc:
+        _rolls.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        break;
+      case RollSortOrder.createdAsc:
+        _rolls.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        break;
+    }
+  }
+
+  /// 切换胶卷排序方式并持久化保存偏好
+  Future<void> setRollSortOrder(RollSortOrder order) async {
+    _rollSortOrder = order;
+    await _storageService.setRollSortOrder(order.name);
+    _sortRolls();
+    notifyListeners();
+  }
+
   Future<void> initialize() async {
     _isLoading = true;
     _errorMessage = null;
@@ -83,6 +140,13 @@ class FilmVaultProvider extends ChangeNotifier {
       _portableStoragePath = await _storageService.getPortableStoragePath();
       _customStoragePath = await _storageService.getCustomStoragePath();
       _defaultStoragePath = await _storageService.getDefaultStoragePath();
+
+      final orderStr = await _storageService.getRollSortOrder();
+      _rollSortOrder = RollSortOrder.values.firstWhere(
+        (e) => e.name == orderStr,
+        orElse: () => RollSortOrder.dateDesc,
+      );
+      _sortRolls();
 
       // 便携模式自愈：若软件移动了目录或盘符发生变动，自动修复底片路径
       if (!kIsWeb && _storageMode == StorageMode.portable && _portableStoragePath.isNotEmpty) {
@@ -172,7 +236,8 @@ class FilmVaultProvider extends ChangeNotifier {
       photos: [],
     );
 
-    _rolls.insert(0, newRoll);
+    _rolls.add(newRoll);
+    _sortRolls();
     await _storageService.saveRolls(_rolls);
     notifyListeners();
     return newRoll;
@@ -305,6 +370,7 @@ class FilmVaultProvider extends ChangeNotifier {
     if (index == -1) return;
 
     _rolls[index] = roll.copyWith(updatedAt: DateTime.now());
+    _sortRolls();
     await _storageService.saveRolls(_rolls);
     notifyListeners();
   }
@@ -377,16 +443,24 @@ class FilmVaultProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 获取某台相机拍摄过的所有胶卷（兼容型号名与品牌+型号全名）
+  /// 获取某台相机拍摄过的所有胶卷（兼容型号名与品牌+型号全名，默认按日期从晚到早排列）
   List<FilmRoll> getRollsByCamera(String cameraName, {String? fullName}) {
     final target1 = cameraName.trim().toLowerCase();
     final target2 = fullName?.trim().toLowerCase();
     if (target1.isEmpty && (target2 == null || target2.isEmpty)) return [];
-    return _rolls.where((r) {
+    final rolls = _rolls.where((r) {
       final model = r.cameraModel.trim().toLowerCase();
       return (target1.isNotEmpty && model == target1) ||
              (target2 != null && target2.isNotEmpty && model == target2);
     }).toList();
+
+    // 胶卷按开拍/添加日期从晚到早排列 (最新在前)
+    rolls.sort((a, b) {
+      final cmp = b.startDate.compareTo(a.startDate);
+      if (cmp != 0) return cmp;
+      return b.createdAt.compareTo(a.createdAt);
+    });
+    return rolls;
   }
 
   /// 获取某台相机拍摄过的所有底片列表（携带其所属的 FilmRoll 信息以便支持旋转和预览，兼容型号与全名）

@@ -319,6 +319,104 @@ class _HomeScreenState extends State<HomeScreen> {
 
         return CustomScrollView(
           slivers: [
+            // 胶卷统计与排序选择栏
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Row(
+                  children: [
+                    Text(
+                      '共 ${rolls.length} 卷胶卷',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textMuted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const Spacer(),
+                    PopupMenuButton<RollSortOrder>(
+                      initialValue: provider.rollSortOrder,
+                      tooltip: '更改排序方式',
+                      color: AppTheme.darkSurfaceVariant,
+                      elevation: 8,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: const BorderSide(color: AppTheme.darkBorder),
+                      ),
+                      onSelected: (order) => provider.setRollSortOrder(order),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: AppTheme.darkSurface,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppTheme.darkBorder),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.swap_vert_rounded, size: 15, color: AppTheme.amberGold),
+                            const SizedBox(width: 4),
+                            Text(
+                              provider.rollSortOrderLabel,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            const Icon(Icons.arrow_drop_down, size: 16, color: AppTheme.textMuted),
+                          ],
+                        ),
+                      ),
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: RollSortOrder.dateDesc,
+                          child: Row(
+                            children: [
+                              Icon(Icons.calendar_month, size: 15, color: AppTheme.amberGold),
+                              SizedBox(width: 8),
+                              Text('拍摄/添加日期 (从晚到早 · 默认)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: RollSortOrder.dateAsc,
+                          child: Row(
+                            children: [
+                              Icon(Icons.history, size: 15, color: AppTheme.textMuted),
+                              SizedBox(width: 8),
+                              Text('拍摄/添加日期 (从早到晚)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuDivider(height: 1),
+                        const PopupMenuItem(
+                          value: RollSortOrder.createdDesc,
+                          child: Row(
+                            children: [
+                              Icon(Icons.add_circle_outline, size: 15, color: AppTheme.amberGold),
+                              SizedBox(width: 8),
+                              Text('胶卷录入时间 (最新在先)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: RollSortOrder.createdAsc,
+                          child: Row(
+                            children: [
+                              Icon(Icons.timelapse, size: 15, color: AppTheme.textMuted),
+                              SizedBox(width: 8),
+                              Text('胶卷录入时间 (最早在先)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
             SliverPadding(
               padding: const EdgeInsets.all(16),
               sliver: !isWide
