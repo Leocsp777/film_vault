@@ -556,7 +556,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ElevatedButton.icon(
               onPressed: () => AddCameraDialog.show(context),
               icon: const Icon(Icons.add_a_photo, size: 18),
-              label: const Text('添加我的第一台相机'),
+              label: const Text('添加相机'),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               ),
