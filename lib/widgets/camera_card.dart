@@ -14,6 +14,7 @@ class CameraCard extends StatelessWidget {
   final VoidCallback onAddRollPressed;
   final VoidCallback onEditPressed;
   final VoidCallback onDeletePressed;
+  final VoidCallback? onImportPressed;
 
   const CameraCard({
     super.key,
@@ -24,6 +25,7 @@ class CameraCard extends StatelessWidget {
     required this.onAddRollPressed,
     required this.onEditPressed,
     required this.onDeletePressed,
+    this.onImportPressed,
   });
 
   @override
@@ -253,9 +255,11 @@ class CameraCard extends StatelessWidget {
                       ),
                     ),
                   ] else ...[
-                    // 无底片时的「暗房取景窗待装卷插槽」
+                    // 无底片时的「暗房取景窗待装卷 / 待导入底片插槽」
                     InkWell(
-                      onTap: onAddRollPressed,
+                      onTap: rollCount > 0
+                          ? (onImportPressed ?? onTap)
+                          : onAddRollPressed,
                       borderRadius: BorderRadius.circular(12),
                       child: Container(
                         height: 110,
@@ -280,14 +284,18 @@ class CameraCard extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(
-                                  Icons.center_focus_weak,
+                                  rollCount > 0
+                                      ? Icons.add_photo_alternate_outlined
+                                      : Icons.center_focus_weak,
                                   size: 24,
                                   color: AppTheme.amberGold.withOpacity(0.75),
                                 ),
                                 const SizedBox(height: 6),
-                                const Text(
-                                  '机身待命 · 点击装填新卷',
-                                  style: TextStyle(
+                                Text(
+                                  rollCount > 0
+                                      ? '拍摄中 · 点击导入底片'
+                                      : '机身待命 · 点击装填新卷',
+                                  style: const TextStyle(
                                     fontSize: 12,
                                     color: AppTheme.textSecondary,
                                     fontWeight: FontWeight.w500,
@@ -295,7 +303,9 @@ class CameraCard extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '为此相机开启首卷，记录每次光影曝光',
+                                  rollCount > 0
+                                      ? '为此相机导入底片，记录珍贵瞬间'
+                                      : '为此相机开启首卷，记录每次光影曝光',
                                   style: TextStyle(
                                     fontSize: 10,
                                     color: AppTheme.textMuted.withOpacity(0.7),

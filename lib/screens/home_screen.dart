@@ -422,6 +422,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               onDeletePressed: () {
                                 _confirmDeleteCamera(context, provider, camera);
                               },
+                              onImportPressed: () {
+                                _handleImportForCamera(context, rolls);
+                              },
                             ),
                           );
                         },
@@ -460,6 +463,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             },
                             onDeletePressed: () {
                               _confirmDeleteCamera(context, provider, camera);
+                            },
+                            onImportPressed: () {
+                              _handleImportForCamera(context, rolls);
                             },
                           );
                         },
@@ -568,6 +574,55 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  void _handleImportForCamera(BuildContext context, List<FilmRoll> rolls) {
+    if (rolls.isEmpty) return;
+    if (rolls.length == 1) {
+      ImportSourceDialog.show(context: context, roll: rolls.first);
+    } else {
+      showModalBottomSheet(
+        context: context,
+        backgroundColor: AppTheme.darkSurface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          side: BorderSide(color: AppTheme.darkBorder),
+        ),
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: Text(
+                    '选择要导入底片的胶卷',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                ),
+                const Divider(color: AppTheme.darkBorder),
+                ...rolls.map((r) => ListTile(
+                      leading: const Icon(Icons.camera_roll, color: AppTheme.amberGold),
+                      title: Text(r.filmStock, style: const TextStyle(color: AppTheme.textPrimary)),
+                      subtitle: Text('当前 ${r.photoCount} 张底片 · ${r.format.displayName}',
+                          style: const TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        ImportSourceDialog.show(context: context, roll: r);
+                      },
+                    )),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   void _confirmDeleteRoll(BuildContext context, FilmVaultProvider provider, FilmRoll roll) {
