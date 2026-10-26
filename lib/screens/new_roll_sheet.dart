@@ -704,8 +704,8 @@ class _NewRollSheetState extends State<NewRollSheet> {
 
                     const SizedBox(height: 18),
 
-                    // 6. 底片扫描仪 (Scanner)
-                    _buildSectionHeader('底片扫描仪', '记录本卷胶卷扫描所使用的扫描仪型号（如 Noritsu HS-1800、SP-3000）'),
+                    // 6. 扫描仪 (Scanner)
+                    _buildSectionHeader('扫描仪', '记录本卷胶卷扫描所使用的扫描仪型号（如 Noritsu HS-1800、SP-3000）'),
                     const SizedBox(height: 8),
                     // 常用扫描仪快捷点选标签
                     Wrap(
