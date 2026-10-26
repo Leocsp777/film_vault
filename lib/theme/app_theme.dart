@@ -106,6 +106,9 @@ class AppTheme {
     if (lower.contains('ilford') || lower.contains('hp5') || lower.contains('fp4') || lower.contains('pan')) {
       return ilfordSilver;
     }
+    if (lower.contains('lucky') || lower.contains('乐凯')) {
+      return kodakRed;
+    }
     return amberGold;
   }
 }

@@ -176,6 +176,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
     'Lomography LomoChrome Purple XR 100-400',
     'Lomography LomoChrome Turquoise XR 100-400',
     'Lomography Potsdam Kino B&W 100',
+    'Lucky 200',
     'Lucky SHD 100',
     'Lucky SHD 400',
 
