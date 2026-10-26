@@ -114,6 +114,10 @@ class RollDetailScreen extends StatelessWidget {
                               const SizedBox(height: 6),
                               _buildInfoRow(Icons.scanner_outlined, '底片扫描', roll.scanner),
                             ],
+                            if (roll.filmLab.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              _buildInfoRow(Icons.storefront_outlined, '冲洗暗房', roll.filmLab),
+                            ],
                             if (roll.notes.isNotEmpty) ...[
                               const SizedBox(height: 8),
                               const Divider(color: AppTheme.darkBorder, height: 16),

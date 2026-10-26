@@ -218,6 +218,7 @@ class FilmVaultProvider extends ChangeNotifier {
     required String endLocation,
     required String cameraModel,
     String scanner = '',
+    String filmLab = '',
     required String notes,
   }) async {
     final now = DateTime.now();
@@ -229,6 +230,7 @@ class FilmVaultProvider extends ChangeNotifier {
       endLocation: endLocation.trim(),
       cameraModel: cameraModel.trim(),
       scanner: scanner.trim(),
+      filmLab: filmLab.trim(),
       notes: notes.trim(),
       status: RollStatus.shooting,
       createdAt: now,

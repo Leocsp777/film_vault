@@ -47,6 +47,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
   final _cameraController = TextEditingController();
   final _locationController = TextEditingController();
   final _scannerController = TextEditingController();
+  final _filmLabController = TextEditingController();
   final _notesController = TextEditingController();
 
   String _selectedFormatId = '135_full';
@@ -234,6 +235,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
       _cameraController.text = roll.cameraModel;
       _locationController.text = roll.endLocation;
       _scannerController.text = roll.scanner;
+      _filmLabController.text = roll.filmLab;
       _notesController.text = roll.notes;
     } else if (widget.initialCameraModel != null && widget.initialCameraModel!.isNotEmpty) {
       _cameraController.text = widget.initialCameraModel!;
@@ -270,6 +272,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
     _cameraController.dispose();
     _locationController.dispose();
     _scannerController.dispose();
+    _filmLabController.dispose();
     _notesController.dispose();
     super.dispose();
   }
@@ -317,6 +320,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
           endLocation: _locationController.text.trim(),
           cameraModel: _cameraController.text.trim(),
           scanner: _scannerController.text.trim(),
+          filmLab: _filmLabController.text.trim(),
           notes: _notesController.text.trim(),
         );
         await provider.updateRoll(updatedRoll);
@@ -349,6 +353,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
           endLocation: _locationController.text.trim(),
           cameraModel: _cameraController.text.trim(),
           scanner: _scannerController.text.trim(),
+          filmLab: _filmLabController.text.trim(),
           notes: _notesController.text.trim(),
         );
 
@@ -755,7 +760,28 @@ class _NewRollSheetState extends State<NewRollSheet> {
 
                     const SizedBox(height: 18),
 
-                    // 7. 备注栏 (Notes)
+                    // 7. 冲洗店 (Film Lab)
+                    _buildSectionHeader('冲洗店', '记录本卷胶卷送洗冲印的暗房或冲洗店名称'),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _filmLabController,
+                      style: const TextStyle(color: AppTheme.textPrimary),
+                      decoration: InputDecoration(
+                        hintText: '如: 白塔暗房、凡人摄影、菲林实验室等',
+                        prefixIcon: const Icon(Icons.storefront_outlined, color: AppTheme.amberGold, size: 22),
+                        suffixIcon: _filmLabController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
+                                onPressed: () => setState(() => _filmLabController.clear()),
+                              )
+                            : null,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+
+                    const SizedBox(height: 18),
+
+                    // 8. 备注栏 (Notes)
                     _buildSectionHeader('备注栏', '点击下方标签可一键追加拍摄与冲洗参数，亦可自由编辑多行文字'),
                     const SizedBox(height: 8),
                     // 常用参数追加标签
