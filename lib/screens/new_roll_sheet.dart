@@ -484,7 +484,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
                               ),
                             Theme(
                               data: Theme.of(context).copyWith(
-                                scrollbarTheme: const ScrollbarThemeData(
+                                scrollbarTheme: ScrollbarThemeData(
                                   thumbVisibility: MaterialStateProperty.all(false),
                                   trackVisibility: MaterialStateProperty.all(false),
                                   thickness: MaterialStateProperty.all(0),
