@@ -482,18 +482,30 @@ class _NewRollSheetState extends State<NewRollSheet> {
                                 icon: const Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
                                 onPressed: () => setState(() => _filmStockController.clear()),
                               ),
-                            PopupMenuButton<String>(
-                              icon: const Icon(Icons.arrow_drop_down, color: AppTheme.amberGold, size: 28),
-                              tooltip: '',
-                              color: AppTheme.darkSurfaceVariant,
-                              elevation: 8,
-                              padding: EdgeInsets.zero,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                side: const BorderSide(color: AppTheme.darkBorder),
+                            Theme(
+                              data: Theme.of(context).copyWith(
+                                scrollbarTheme: const ScrollbarThemeData(
+                                  thumbVisibility: MaterialStateProperty.all(false),
+                                  trackVisibility: MaterialStateProperty.all(false),
+                                  thickness: MaterialStateProperty.all(0),
+                                ),
                               ),
-                              constraints: const BoxConstraints(maxHeight: 400, maxWidth: 320),
-                              itemBuilder: (context) => _buildIndexedMenuItems(),
+                              child: ScrollConfiguration(
+                                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                                child: PopupMenuButton<String>(
+                                  icon: const Icon(Icons.arrow_drop_down, color: AppTheme.amberGold, size: 28),
+                                  tooltip: '',
+                                  color: AppTheme.darkSurfaceVariant,
+                                  elevation: 8,
+                                  padding: EdgeInsets.zero,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    side: const BorderSide(color: AppTheme.darkBorder),
+                                  ),
+                                  constraints: const BoxConstraints(maxHeight: 382, maxWidth: 304),
+                                  itemBuilder: (context) => _buildIndexedMenuItems(),
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -834,7 +846,7 @@ class _FilmStockIndexedMenuEntry extends PopupMenuEntry<String> {
   final ValueChanged<String> onSelect;
 
   @override
-  double get height => 364.0;
+  double get height => 380.0;
 
   @override
   bool represents(String? value) => false;
@@ -883,10 +895,10 @@ class _FilmStockIndexedMenuEntryState extends State<_FilmStockIndexedMenuEntry> 
     }
   }
 
-  void _handleIndexDrag(Offset localPosition, double totalHeight) {
-    if (_letters.isEmpty || totalHeight <= 0) return;
-    final step = totalHeight / _letters.length;
-    final index = (localPosition.dy / step).floor().clamp(0, _letters.length - 1);
+  void _handleIndexDrag(double localY, double topOffset, double itemHeight) {
+    if (_letters.isEmpty || itemHeight <= 0) return;
+    final relativeY = localY - topOffset;
+    final index = (relativeY / itemHeight).floor().clamp(0, _letters.length - 1);
     final letter = _letters[index];
     if (_hoveredLetter != letter) {
       setState(() => _hoveredLetter = letter);
@@ -979,16 +991,15 @@ class _FilmStockIndexedMenuEntryState extends State<_FilmStockIndexedMenuEntry> 
     }
 
     return SizedBox(
-      height: 390,
-      width: 316,
+      height: 380,
+      width: 298,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 左侧：可滚动的胶卷型号列表
+          // 左侧：可滚动的胶卷型号列表 (彻底移除右侧原生滚动条)
           Expanded(
-            child: Scrollbar(
-              controller: _scrollController,
-              thumbVisibility: false,
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
               child: SingleChildScrollView(
                 controller: _scrollController,
                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1003,55 +1014,59 @@ class _FilmStockIndexedMenuEntryState extends State<_FilmStockIndexedMenuEntry> 
           // 细分隔线
           Container(
             width: 1,
-            color: AppTheme.darkBorder.withOpacity(0.4),
-            margin: const EdgeInsets.symmetric(vertical: 6),
+            color: AppTheme.darkBorder.withOpacity(0.35),
+            margin: const EdgeInsets.symmetric(vertical: 8),
           ),
 
-          // 右侧：字母索引栏 (点击或滑动均可快速定位)
+          // 右侧：紧凑垂直居中的字母索引栏 (无重叠滑动条，宽度缩窄，字母紧凑居中)
           LayoutBuilder(
             builder: (context, constraints) {
               final totalHeight = constraints.maxHeight;
+              const double itemHeight = 18.0;
+              final double columnHeight = _letters.length * itemHeight;
+              final double topOffset = (totalHeight - columnHeight) / 2;
+
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onVerticalDragDown: (d) => _handleIndexDrag(d.localPosition, totalHeight),
-                onVerticalDragUpdate: (d) => _handleIndexDrag(d.localPosition, totalHeight),
+                onVerticalDragDown: (d) => _handleIndexDrag(d.localPosition.dy, topOffset, itemHeight),
+                onVerticalDragUpdate: (d) => _handleIndexDrag(d.localPosition.dy, topOffset, itemHeight),
                 onVerticalDragEnd: (_) => setState(() => _hoveredLetter = null),
                 child: Container(
-                  width: 28,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  width: 18,
                   color: Colors.transparent,
+                  alignment: Alignment.center,
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: _letters.map((letter) {
                       final isHovered = _hoveredLetter == letter;
-                      return Expanded(
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          onEnter: (_) => setState(() => _hoveredLetter = letter),
-                          onExit: (_) {
-                            if (_hoveredLetter == letter) {
-                              setState(() => _hoveredLetter = null);
-                            }
-                          },
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _scrollToLetter(letter),
-                            child: Center(
-                              child: Container(
-                                width: 20,
-                                height: 20,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: isHovered ? AppTheme.amberGold.withOpacity(0.25) : Colors.transparent,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Text(
-                                  letter,
-                                  style: TextStyle(
-                                    color: isHovered ? AppTheme.amberGold : AppTheme.textSecondary,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                      return MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        onEnter: (_) => setState(() => _hoveredLetter = letter),
+                        onExit: (_) {
+                          if (_hoveredLetter == letter) {
+                            setState(() => _hoveredLetter = null);
+                          }
+                        },
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _scrollToLetter(letter),
+                          child: Container(
+                            width: 15,
+                            height: 15,
+                            margin: const EdgeInsets.symmetric(vertical: 1.5),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: isHovered ? AppTheme.amberGold.withOpacity(0.25) : Colors.transparent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              letter,
+                              style: TextStyle(
+                                color: isHovered ? AppTheme.amberGold : AppTheme.textMuted,
+                                fontSize: 9.0,
+                                fontWeight: FontWeight.bold,
+                                height: 1.0,
                               ),
                             ),
                           ),
