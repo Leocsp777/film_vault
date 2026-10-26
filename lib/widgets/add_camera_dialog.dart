@@ -52,6 +52,7 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
     '135 旁轴/便携',
     '135 单反',
     '120 中画幅',
+    '傻瓜机',
     '半格相机',
     '大画幅/其他',
   ];
@@ -84,7 +85,9 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
     if (_selectedFormat == null) {
       if (name.contains('67') || name.contains('500') || name.contains('Rolleiflex') || name.contains('Mamiya') || name.contains('690')) {
         _selectedFormat = '120 中画幅';
-      } else if (name.contains('M6') || name.contains('M3') || name.contains('T2') || name.contains('μ2') || name.contains('GR1')) {
+      } else if (name.contains('μ2') || name.contains('GR1') || name.contains('T2')) {
+        _selectedFormat = '傻瓜机';
+      } else if (name.contains('M6') || name.contains('M3')) {
         _selectedFormat = '135 旁轴/便携';
       } else {
         _selectedFormat = '135 单反';
