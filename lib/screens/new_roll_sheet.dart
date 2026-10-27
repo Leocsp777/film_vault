@@ -524,16 +524,20 @@ class _NewRollSheetState extends State<NewRollSheet> {
                     const SizedBox(height: 18),
 
                     // 2. 画幅规格 (Format)
-                    _buildSectionHeader('画幅规格 *', '选择本次装卷的画幅尺寸（包含预估张数）'),
+                    _buildSectionHeader('画幅规格 *', '选择本次装卷的画幅尺寸'),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: FilmFormat.presets.map((fmt) {
                         final isSelected = fmt.id == _selectedFormatId;
+                        final String chipLabel =
+                            (fmt.id == '135_full' || fmt.id == '135_half')
+                                ? fmt.displayName
+                                : '${fmt.displayName} (${fmt.defaultFrames}张)';
                         return ChoiceChip(
                           selected: isSelected,
-                          label: Text('${fmt.displayName} (${fmt.defaultFrames}张)'),
+                          label: Text(chipLabel),
                           selectedColor: AppTheme.amberGold,
                           backgroundColor: AppTheme.darkSurfaceVariant,
                           labelStyle: TextStyle(

@@ -83,10 +83,17 @@ class FilmRoll {
         .map((p) => FilmPhoto.fromJson(p as Map<String, dynamic>))
         .toList();
 
+    String rawFormatId = (json['formatId'] as String?)?.trim() ?? '135_full';
+    if (rawFormatId == '135_half' || rawFormatId == '135 半格' || rawFormatId.contains('半格') || rawFormatId.contains('72')) {
+      rawFormatId = '135_half';
+    } else if (rawFormatId == '135_full' || rawFormatId == '135 全画幅' || rawFormatId.contains('全画幅') || rawFormatId.contains('36')) {
+      rawFormatId = '135_full';
+    }
+
     return FilmRoll(
       id: json['id'] as String,
       filmStock: json['filmStock'] as String,
-      formatId: json['formatId'] as String? ?? '135_full',
+      formatId: rawFormatId,
       startDate: DateTime.parse(json['startDate'] as String),
       endLocation: json['endLocation'] as String? ?? '',
       cameraModel: json['cameraModel'] as String? ?? '',

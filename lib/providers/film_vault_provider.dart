@@ -148,6 +148,28 @@ class FilmVaultProvider extends ChangeNotifier {
       );
       _sortRolls();
 
+      // 同步当前已有胶卷的画幅规格：确保历史胶卷中的画幅标识规范化
+      bool formatMigrated = false;
+      final List<FilmRoll> formatCheckedRolls = [];
+      for (final roll in _rolls) {
+        String normalizedId = roll.formatId;
+        if (normalizedId == '135_half' || normalizedId == '135 半格' || normalizedId.contains('半格') || normalizedId.contains('72')) {
+          normalizedId = '135_half';
+        } else if (normalizedId == '135_full' || normalizedId == '135 全画幅' || normalizedId.contains('全画幅') || normalizedId.contains('36')) {
+          normalizedId = '135_full';
+        }
+        if (normalizedId != roll.formatId) {
+          formatCheckedRolls.add(roll.copyWith(formatId: normalizedId));
+          formatMigrated = true;
+        } else {
+          formatCheckedRolls.add(roll);
+        }
+      }
+      if (formatMigrated) {
+        _rolls = formatCheckedRolls;
+        await _storageService.saveRolls(_rolls);
+      }
+
       // 便携模式自愈：若软件移动了目录或盘符发生变动，自动修复底片路径
       if (!kIsWeb && _storageMode == StorageMode.portable && _portableStoragePath.isNotEmpty) {
         bool autoHealed = false;

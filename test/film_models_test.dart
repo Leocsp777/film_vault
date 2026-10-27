@@ -8,17 +8,26 @@ void main() {
     test('Presets contain standard 135 and 120 formats', () {
       expect(FilmFormat.presets.length, greaterThanOrEqualTo(5));
       final full135 = FilmFormat.findById('135_full');
-      expect(full135.displayName, contains('135 全画幅'));
+      expect(full135.displayName, equals('135 全画幅'));
       expect(full135.aspectRatio, equals(1.5));
       expect(full135.defaultFrames, equals(36));
 
       final half135 = FilmFormat.findById('135_half');
-      expect(half135.displayName, contains('135 半格'));
+      expect(half135.displayName, equals('135 半格'));
       expect(half135.defaultFrames, equals(72));
 
       final format120 = FilmFormat.findById('120_6x6');
       expect(format120.aspectRatio, equals(1.0));
       expect(format120.defaultFrames, equals(12));
+    });
+
+    test('findById flexibly normalizes legacy format names and strings', () {
+      expect(FilmFormat.findById('135 全画幅（36 张）').id, equals('135_full'));
+      expect(FilmFormat.findById('135 全画幅 (36张)').id, equals('135_full'));
+      expect(FilmFormat.findById('135 全画幅').id, equals('135_full'));
+      expect(FilmFormat.findById('135 半格（72 张）').id, equals('135_half'));
+      expect(FilmFormat.findById('135 半格 (72张)').id, equals('135_half'));
+      expect(FilmFormat.findById('135 半格').id, equals('135_half'));
     });
   });
 

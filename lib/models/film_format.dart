@@ -67,9 +67,33 @@ class FilmFormat {
   ];
 
   static FilmFormat findById(String id) {
+    final trimmed = id.trim();
     return presets.firstWhere(
-      (f) => f.id == id,
-      orElse: () => presets[0],
+      (f) => f.id == trimmed || f.displayName == trimmed,
+      orElse: () {
+        if (trimmed.contains('半格') || trimmed.contains('72')) {
+          return presets.firstWhere((f) => f.id == '135_half');
+        }
+        if (trimmed.contains('全画幅') || trimmed.contains('36') || trimmed.contains('135')) {
+          return presets.firstWhere((f) => f.id == '135_full');
+        }
+        if (trimmed.contains('6x6') || trimmed.contains('6×6')) {
+          return presets.firstWhere((f) => f.id == '120_6x6');
+        }
+        if (trimmed.contains('6x7') || trimmed.contains('6×7')) {
+          return presets.firstWhere((f) => f.id == '120_6x7');
+        }
+        if (trimmed.contains('6x45') || trimmed.contains('6×4.5')) {
+          return presets.firstWhere((f) => f.id == '120_6x45');
+        }
+        if (trimmed.contains('6x9') || trimmed.contains('6×9')) {
+          return presets.firstWhere((f) => f.id == '120_6x9');
+        }
+        if (trimmed.contains('4x5') || trimmed.contains('4×5') || trimmed.contains('大画幅')) {
+          return presets.firstWhere((f) => f.id == 'large_4x5');
+        }
+        return presets[0];
+      },
     );
   }
 }
