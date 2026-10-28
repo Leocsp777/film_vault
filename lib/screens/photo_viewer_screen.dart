@@ -222,7 +222,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                                 const SizedBox(width: 8),
                                 Text(
                                   '已将 #${currentPhoto.frameNumber.toString().padLeft(2, '0')} 设为胶卷封面，将在主页卡片呈现',
-                                  style: const TextStyle(color: AppTheme.textPrimary),
+                                  style: TextStyle(color: AppTheme.textPrimary),
                                 ),
                               ],
                             ),
@@ -436,7 +436,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                         const SizedBox(height: 4),
                         Text(
                           '记录时间: $dateStr',
-                          style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                          style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                         ),
                       ],
                     ),
@@ -466,7 +466,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                         ),
                         child: Text(
                           currentRoll.cameraModel,
-                          style: const TextStyle(color: AppTheme.textPrimary, fontSize: 12),
+                          style: TextStyle(color: AppTheme.textPrimary, fontSize: 12),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -481,7 +481,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                         ),
                         child: Text(
                           '🖨️ ${currentRoll.scanner}',
-                          style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                          style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
                         ),
                       ),
                   ],

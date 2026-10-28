@@ -120,10 +120,10 @@ class RollDetailScreen extends StatelessWidget {
                             ],
                             if (roll.notes.isNotEmpty) ...[
                               const SizedBox(height: 8),
-                              const Divider(color: AppTheme.darkBorder, height: 16),
+                              Divider(color: AppTheme.darkBorder, height: 16),
                               Text(
                                 '备注: ${roll.notes}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppTheme.textSecondary,
                                   fontSize: 13,
                                   fontStyle: FontStyle.italic,
@@ -186,9 +186,9 @@ class RollDetailScreen extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.photo_library_outlined, size: 48, color: AppTheme.textMuted),
+                          Icon(Icons.photo_library_outlined, size: 48, color: AppTheme.textMuted),
                           const SizedBox(height: 12),
-                          const Text(
+                          Text(
                             '这一卷还没有导入任何照片',
                             style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
                           ),
@@ -345,12 +345,12 @@ class RollDetailScreen extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           '$label: ',
-          style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+          style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
         ),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -389,7 +389,7 @@ class RollDetailScreen extends StatelessWidget {
       color: AppTheme.darkSurfaceVariant,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppTheme.darkBorder),
+        side: BorderSide(color: AppTheme.darkBorder),
       ),
       elevation: 8,
       items: [
@@ -454,7 +454,7 @@ class RollDetailScreen extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   '已将 #${photo.frameNumber.toString().padLeft(2, '0')} 设为胶卷封面，将在主页卡片呈现',
-                  style: const TextStyle(color: AppTheme.textPrimary),
+                  style: TextStyle(color: AppTheme.textPrimary),
                 ),
               ],
             ),
@@ -483,19 +483,19 @@ class RollDetailScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.darkSurface,
-        title: const Text('确认删除此底片？', style: TextStyle(color: AppTheme.textPrimary)),
+        title: Text('确认删除此底片？', style: TextStyle(color: AppTheme.textPrimary)),
         content: Text(
           '将从本卷中删除 #${photo.frameNumber.toString().padLeft(2, '0')} 底片。\n此操作不可撤销。',
-          style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.5),
+          style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.5),
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppTheme.darkBorder),
+          side: BorderSide(color: AppTheme.darkBorder),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+            child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -507,7 +507,7 @@ class RollDetailScreen extends StatelessWidget {
                     backgroundColor: AppTheme.darkSurfaceVariant,
                     content: Text(
                       '已删除底片 #${photo.frameNumber.toString().padLeft(2, '0')}',
-                      style: const TextStyle(color: AppTheme.textPrimary),
+                      style: TextStyle(color: AppTheme.textPrimary),
                     ),
                   ),
                 );

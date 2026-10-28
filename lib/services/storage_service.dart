@@ -19,6 +19,7 @@ class StorageService {
   static const String _storageModeKey = 'film_vault_storage_mode';
   static const String _customStoragePathKey = 'film_vault_custom_storage_path';
   static const String _rollSortOrderKey = 'film_vault_roll_sort_order';
+  static const String _themeModeKey = 'film_vault_theme_mode';
 
   /// 加载所有保存的胶卷数据 (支持 Web、Android、iOS、macOS、Windows)
   Future<List<FilmRoll>> loadRolls() async {
@@ -64,6 +65,26 @@ class StorageService {
       await prefs.setString(_rollSortOrderKey, order);
     } catch (e) {
       debugPrint('Error saving roll sort order: $e');
+    }
+  }
+
+  /// 获取保存的主题模式设置 (dark / light / system)
+  Future<String> getThemeMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString(_themeModeKey) ?? 'system';
+    } catch (_) {
+      return 'system';
+    }
+  }
+
+  /// 保存主题模式偏好设置
+  Future<void> setThemeMode(String mode) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_themeModeKey, mode);
+    } catch (e) {
+      debugPrint('Error saving theme mode: $e');
     }
   }
 

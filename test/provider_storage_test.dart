@@ -71,5 +71,27 @@ void main() {
       await provider.deleteRoll(created.id);
       expect(provider.rolls.isEmpty, isTrue);
     });
+
+    test('ThemeMode preference persistence and provider switching', () async {
+      final provider = FilmVaultProvider(storageService: storageService);
+      await provider.initialize();
+      expect(provider.themeMode, equals(ThemeMode.system));
+      expect(provider.themeModeName, equals('跟随系统'));
+
+      await provider.setThemeMode(ThemeMode.dark);
+      expect(provider.themeMode, equals(ThemeMode.dark));
+      expect(provider.themeModeName, equals('深色模式'));
+      expect(await storageService.getThemeMode(), equals('dark'));
+
+      await provider.setThemeMode(ThemeMode.light);
+      expect(provider.themeMode, equals(ThemeMode.light));
+      expect(provider.themeModeName, equals('浅色模式'));
+      expect(await storageService.getThemeMode(), equals('light'));
+
+      // 重新实例化初始化加载
+      final newProvider = FilmVaultProvider(storageService: storageService);
+      await newProvider.initialize();
+      expect(newProvider.themeMode, equals(ThemeMode.light));
+    });
   });
 }

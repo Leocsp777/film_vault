@@ -337,7 +337,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
                   Expanded(
                     child: Text(
                       '已更新胶卷档案: 【${updatedRoll.filmStock}】',
-                      style: const TextStyle(color: AppTheme.textPrimary),
+                      style: TextStyle(color: AppTheme.textPrimary),
                     ),
                   ),
                 ],
@@ -369,7 +369,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
                   Expanded(
                     child: Text(
                       '已开启新卷: 【${newRoll.filmStock}】，照片将安全复制入底片库',
-                      style: const TextStyle(color: AppTheme.textPrimary),
+                      style: TextStyle(color: AppTheme.textPrimary),
                     ),
                   ),
                 ],
@@ -453,13 +453,13 @@ class _NewRollSheetState extends State<NewRollSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close, color: AppTheme.textMuted),
+                  icon: Icon(Icons.close, color: AppTheme.textMuted),
                 ),
               ],
             ),
           ),
 
-          const Divider(color: AppTheme.darkBorder, height: 1),
+          Divider(color: AppTheme.darkBorder, height: 1),
 
           // 表单内容区域
           Flexible(
@@ -475,7 +475,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _filmStockController,
-                      style: const TextStyle(color: AppTheme.textPrimary),
+                      style: TextStyle(color: AppTheme.textPrimary),
                       decoration: InputDecoration(
                         hintText: '点击输入胶卷型号',
                         prefixIcon: const FilmNegativeIcon(size: 22, color: AppTheme.amberGold),
@@ -484,7 +484,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
                           children: [
                             if (_filmStockController.text.isNotEmpty)
                               IconButton(
-                                icon: const Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
+                                icon: Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
                                 onPressed: () => setState(() => _filmStockController.clear()),
                               ),
                             Theme(
@@ -505,7 +505,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
                                   padding: EdgeInsets.zero,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
-                                    side: const BorderSide(color: AppTheme.darkBorder),
+                                    side: BorderSide(color: AppTheme.darkBorder),
                                   ),
                                   constraints: const BoxConstraints(maxHeight: 382, maxWidth: 304),
                                   itemBuilder: (context) => _buildIndexedMenuItems(),
@@ -589,13 +589,13 @@ class _NewRollSheetState extends State<NewRollSheet> {
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _cameraController,
-                      style: const TextStyle(color: AppTheme.textPrimary),
+                      style: TextStyle(color: AppTheme.textPrimary),
                       decoration: InputDecoration(
                         hintText: '如: Leica M6, Olympus OM-1, 宾得 67',
                         prefixIcon: const Icon(Icons.camera_alt_outlined, color: AppTheme.amberGold, size: 22),
                         suffixIcon: _cameraController.text.isNotEmpty
                             ? IconButton(
-                                icon: const Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
+                                icon: Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
                                 onPressed: () => setState(() => _cameraController.clear()),
                               )
                             : null,
@@ -613,9 +613,9 @@ class _NewRollSheetState extends State<NewRollSheet> {
                         if (userCameras.isEmpty) {
                           return Row(
                             children: [
-                              const Icon(Icons.info_outline, size: 14, color: AppTheme.textMuted),
+                              Icon(Icons.info_outline, size: 14, color: AppTheme.textMuted),
                               const SizedBox(width: 6),
-                              const Text(
+                              Text(
                                 '暂无已添加的相机',
                                 style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
                               ),
@@ -673,7 +673,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
                               avatar: const Icon(Icons.add, size: 13, color: AppTheme.amberGold),
                               label: const Text('添加相机', style: TextStyle(fontSize: 11, color: AppTheme.amberGold)),
                               backgroundColor: AppTheme.darkSurfaceVariant,
-                              side: const BorderSide(color: AppTheme.darkBorder),
+                              side: BorderSide(color: AppTheme.darkBorder),
                               onPressed: () async {
                                 final newCam = await AddCameraDialog.show(context);
                                 if (newCam != null && mounted) {
@@ -693,13 +693,13 @@ class _NewRollSheetState extends State<NewRollSheet> {
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _locationController,
-                      style: const TextStyle(color: AppTheme.textPrimary),
+                      style: TextStyle(color: AppTheme.textPrimary),
                       decoration: InputDecoration(
                         hintText: '如: 上海·外滩 / 京都·鸭川 / 冰岛环岛',
                         prefixIcon: const Icon(Icons.place_outlined, color: AppTheme.amberGold, size: 22),
                         suffixIcon: _locationController.text.isNotEmpty
                             ? IconButton(
-                                icon: const Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
+                                icon: Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
                                 onPressed: () => setState(() => _locationController.clear()),
                               )
                             : null,
@@ -748,13 +748,13 @@ class _NewRollSheetState extends State<NewRollSheet> {
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _scannerController,
-                      style: const TextStyle(color: AppTheme.textPrimary),
+                      style: TextStyle(color: AppTheme.textPrimary),
                       decoration: InputDecoration(
                         hintText: '如: Noritsu HS-1800 / Fuji Frontier SP-3000 / Epson V850',
                         prefixIcon: const Icon(Icons.scanner_outlined, color: AppTheme.amberGold, size: 22),
                         suffixIcon: _scannerController.text.isNotEmpty
                             ? IconButton(
-                                icon: const Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
+                                icon: Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
                                 onPressed: () => setState(() => _scannerController.clear()),
                               )
                             : null,
@@ -769,13 +769,13 @@ class _NewRollSheetState extends State<NewRollSheet> {
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _filmLabController,
-                      style: const TextStyle(color: AppTheme.textPrimary),
+                      style: TextStyle(color: AppTheme.textPrimary),
                       decoration: InputDecoration(
                         hintText: '如: 白塔暗房、凡人摄影、菲林实验室等',
                         prefixIcon: const Icon(Icons.storefront_outlined, color: AppTheme.amberGold, size: 22),
                         suffixIcon: _filmLabController.text.isNotEmpty
                             ? IconButton(
-                                icon: const Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
+                                icon: Icon(Icons.clear, size: 18, color: AppTheme.textMuted),
                                 onPressed: () => setState(() => _filmLabController.clear()),
                               )
                             : null,
@@ -797,7 +797,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
                           avatar: const Icon(Icons.add, size: 13, color: AppTheme.amberGold),
                           label: Text(tag, style: const TextStyle(fontSize: 11)),
                           backgroundColor: AppTheme.darkSurfaceVariant,
-                          side: const BorderSide(color: AppTheme.darkBorder),
+                          side: BorderSide(color: AppTheme.darkBorder),
                           onPressed: () => _appendNoteTag(tag),
                         );
                       }).toList(),
@@ -806,7 +806,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
                     TextFormField(
                       controller: _notesController,
                       maxLines: 3,
-                      style: const TextStyle(color: AppTheme.textPrimary),
+                      style: TextStyle(color: AppTheme.textPrimary),
                       decoration: const InputDecoration(
                         hintText: '记录冲洗配方、曝光补偿、配用镜头或这卷底片的特殊记忆...',
                         alignLabelWithHint: true,
@@ -852,12 +852,12 @@ class _NewRollSheetState extends State<NewRollSheet> {
       children: [
         Text(
           title,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
         ),
         const SizedBox(height: 2),
         Text(
           subtitle,
-          style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+          style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
         ),
       ],
     );

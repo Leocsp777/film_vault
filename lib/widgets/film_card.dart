@@ -120,11 +120,11 @@ class FilmCard extends StatelessWidget {
                         child: PopupMenuButton<String>(
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
-                          icon: const Icon(Icons.more_vert, size: 20, color: AppTheme.textMuted),
+                          icon: Icon(Icons.more_vert, size: 20, color: AppTheme.textMuted),
                           color: AppTheme.darkSurfaceVariant,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
-                            side: const BorderSide(color: AppTheme.darkBorder),
+                            side: BorderSide(color: AppTheme.darkBorder),
                           ),
                           onSelected: (val) {
                             if (val == 'edit') {
@@ -248,20 +248,20 @@ class FilmCard extends StatelessWidget {
                   // 时间与地点信息
                   Row(
                     children: [
-                      const Icon(Icons.calendar_today_outlined, size: 12, color: AppTheme.textMuted),
+                      Icon(Icons.calendar_today_outlined, size: 12, color: AppTheme.textMuted),
                       const SizedBox(width: 4),
                       Text(
                         dateStr,
-                        style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                        style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
                       ),
                       const SizedBox(width: 12),
                       if (roll.endLocation.isNotEmpty) ...[
-                        const Icon(Icons.place_outlined, size: 12, color: AppTheme.textMuted),
+                        Icon(Icons.place_outlined, size: 12, color: AppTheme.textMuted),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             roll.endLocation,
-                            style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                            style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),

@@ -61,15 +61,15 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
-          // 底片存储路径设置
+          // 设置（外观主题与底片存储）
           IconButton(
             icon: const Icon(
-              Icons.storage_outlined,
+              Icons.settings_outlined,
               color: AppTheme.amberGold,
-              size: 20,
+              size: 21,
             ),
-            tooltip: '底片存储路径设置',
-            onPressed: () => StorageSettingsDialog.show(context),
+            tooltip: '设置 (外观主题与底片存储)',
+            onPressed: () => SettingsDialog.show(context),
           ),
           // 互补的快捷小按钮：处于胶卷页时快捷添加相机，处于相机页时快捷打开新卷
           IconButton(
@@ -126,7 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 12),
                   Text(
                     provider.errorMessage!,
-                    style: const TextStyle(color: AppTheme.textSecondary),
+                    style: TextStyle(color: AppTheme.textSecondary),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(
@@ -341,7 +341,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       elevation: 8,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
-                        side: const BorderSide(color: AppTheme.darkBorder),
+                        side: BorderSide(color: AppTheme.darkBorder),
                       ),
                       onSelected: (order) => provider.setRollSortOrder(order),
                       child: Container(
@@ -358,55 +358,55 @@ class _HomeScreenState extends State<HomeScreen> {
                             const SizedBox(width: 4),
                             Text(
                               provider.rollSortOrderLabel,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: AppTheme.textSecondary,
                               ),
                             ),
                             const SizedBox(width: 2),
-                            const Icon(Icons.arrow_drop_down, size: 16, color: AppTheme.textMuted),
+                            Icon(Icons.arrow_drop_down, size: 16, color: AppTheme.textMuted),
                           ],
                         ),
                       ),
                       itemBuilder: (context) => [
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: RollSortOrder.dateDesc,
                           child: Row(
                             children: [
-                              Icon(Icons.calendar_month, size: 15, color: AppTheme.amberGold),
-                              SizedBox(width: 8),
+                              const Icon(Icons.calendar_month, size: 15, color: AppTheme.amberGold),
+                              const SizedBox(width: 8),
                               Text('拍摄/添加日期 (从晚到早 · 默认)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12)),
                             ],
                           ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: RollSortOrder.dateAsc,
                           child: Row(
                             children: [
                               Icon(Icons.history, size: 15, color: AppTheme.textMuted),
-                              SizedBox(width: 8),
+                              const SizedBox(width: 8),
                               Text('拍摄/添加日期 (从早到晚)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12)),
                             ],
                           ),
                         ),
                         const PopupMenuDivider(height: 1),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: RollSortOrder.createdDesc,
                           child: Row(
                             children: [
-                              Icon(Icons.add_circle_outline, size: 15, color: AppTheme.amberGold),
-                              SizedBox(width: 8),
+                              const Icon(Icons.add_circle_outline, size: 15, color: AppTheme.amberGold),
+                              const SizedBox(width: 8),
                               Text('胶卷录入时间 (最新在先)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12)),
                             ],
                           ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: RollSortOrder.createdAsc,
                           child: Row(
                             children: [
                               Icon(Icons.timelapse, size: 15, color: AppTheme.textMuted),
-                              SizedBox(width: 8),
+                              const SizedBox(width: 8),
                               Text('胶卷录入时间 (最早在先)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12)),
                             ],
                           ),
@@ -721,12 +721,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                const Divider(color: AppTheme.darkBorder),
+                Divider(color: AppTheme.darkBorder),
                 ...rolls.map((r) => ListTile(
                       leading: const Icon(Icons.camera_roll, color: AppTheme.amberGold),
-                      title: Text(r.filmStock, style: const TextStyle(color: AppTheme.textPrimary)),
+                      title: Text(r.filmStock, style: TextStyle(color: AppTheme.textPrimary)),
                       subtitle: Text('当前 ${r.photoCount} 张底片 · ${r.format.displayName}',
-                          style: const TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+                          style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
                       onTap: () {
                         Navigator.of(ctx).pop();
                         ImportSourceDialog.show(context: context, roll: r);
@@ -745,15 +745,15 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.darkSurface,
-        title: const Text('确认删除该卷？', style: TextStyle(color: AppTheme.textPrimary)),
+        title: Text('确认删除该卷？', style: TextStyle(color: AppTheme.textPrimary)),
         content: Text(
           '删除【${roll.filmStock}】将移除该胶卷及内部关联的 ${roll.photoCount} 张底片记录。',
-          style: const TextStyle(color: AppTheme.textSecondary),
+          style: TextStyle(color: AppTheme.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+            child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
@@ -773,15 +773,15 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.darkSurface,
-        title: const Text('确认删除该相机？', style: TextStyle(color: AppTheme.textPrimary)),
+        title: Text('确认删除该相机？', style: TextStyle(color: AppTheme.textPrimary)),
         content: Text(
           '删除【${camera.name}】不会删除已拍摄的胶卷和底片，仅会从您的相机机库与快捷标签中移除。',
-          style: const TextStyle(color: AppTheme.textSecondary),
+          style: TextStyle(color: AppTheme.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+            child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),

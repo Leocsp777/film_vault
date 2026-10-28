@@ -34,7 +34,7 @@ class FilmImage extends StatelessWidget {
         width: width,
         height: height,
         color: AppTheme.darkSurfaceVariant,
-        child: const Center(child: Icon(Icons.broken_image, color: AppTheme.textMuted)),
+        child: Center(child: Icon(Icons.broken_image, color: AppTheme.textMuted)),
       );
     }
 

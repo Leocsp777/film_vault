@@ -35,6 +35,7 @@ class FilmVaultProvider extends ChangeNotifier {
   List<UserCamera> _cameras = [];
   StorageMode _storageMode = StorageMode.defaultSandbox;
   RollSortOrder _rollSortOrder = RollSortOrder.dateDesc;
+  ThemeMode _themeMode = ThemeMode.system;
   String? _customStoragePath;
   String _defaultStoragePath = '';
   String _portableStoragePath = '';
@@ -55,6 +56,25 @@ class FilmVaultProvider extends ChangeNotifier {
   StorageService get storageService => _storageService;
   StorageMode get storageMode => _storageMode;
   RollSortOrder get rollSortOrder => _rollSortOrder;
+  ThemeMode get themeMode => _themeMode;
+
+  String get themeModeName {
+    switch (_themeMode) {
+      case ThemeMode.dark:
+        return '深色模式';
+      case ThemeMode.light:
+        return '浅色模式';
+      case ThemeMode.system:
+        return '跟随系统';
+    }
+  }
+
+  /// 切换主题模式并持久化保存
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _themeMode = mode;
+    await _storageService.setThemeMode(mode.name);
+    notifyListeners();
+  }
 
   String get rollSortOrderLabel {
     switch (_rollSortOrder) {
@@ -147,6 +167,12 @@ class FilmVaultProvider extends ChangeNotifier {
         orElse: () => RollSortOrder.dateDesc,
       );
       _sortRolls();
+
+      final themeStr = await _storageService.getThemeMode();
+      _themeMode = ThemeMode.values.firstWhere(
+        (e) => e.name == themeStr,
+        orElse: () => ThemeMode.system,
+      );
 
       // 同步当前已有胶卷的画幅规格：确保历史胶卷中的画幅标识规范化
       bool formatMigrated = false;

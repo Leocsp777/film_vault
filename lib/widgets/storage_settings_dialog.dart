@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import '../providers/film_vault_provider.dart';
 import '../theme/app_theme.dart';
 
+typedef SettingsDialog = StorageSettingsDialog;
+
 class StorageSettingsDialog extends StatefulWidget {
   const StorageSettingsDialog({super.key});
 
@@ -69,12 +71,12 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
           backgroundColor: AppTheme.darkSurface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: AppTheme.darkBorder),
+            side: BorderSide(color: AppTheme.darkBorder),
           ),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.backpack_outlined, color: AppTheme.amberGold, size: 22),
-              SizedBox(width: 10),
+              const Icon(Icons.backpack_outlined, color: AppTheme.amberGold, size: 22),
+              const SizedBox(width: 10),
               Text('开启绿色便携模式', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16)),
             ],
           ),
@@ -82,7 +84,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 '便携模式下，底片库将保存在当前软件所在目录下：',
                 style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.4),
               ),
@@ -103,10 +105,10 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
               const SizedBox(height: 14),
               Text(
                 '当前底片库中已有 $totalPhotos 张底片。是否将现有底片文件自动复制迁移到此便携目录？',
-                style: const TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, height: 1.4),
+                style: TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, height: 1.4),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 '• 推荐选择「同步迁移现有底片」：将所有底片与软件整合在一起。拷贝软件文件夹到移动硬盘或插到其他电脑，随插随用，数据完整无遗漏。\n• 若选择「仅对新导入生效」，现有底片将保留在原位置。',
                 style: TextStyle(color: AppTheme.textMuted, fontSize: 11, height: 1.5),
               ),
@@ -115,11 +117,11 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(null),
-              child: const Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+              child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
             ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('仅对新导入生效', style: TextStyle(color: AppTheme.textSecondary)),
+              child: Text('仅对新导入生效', style: TextStyle(color: AppTheme.textSecondary)),
             ),
             ElevatedButton.icon(
               onPressed: () => Navigator.of(ctx).pop(true),
@@ -150,7 +152,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                     migrateExisting && count > 0
                         ? '已开启绿色便携模式！已成功迁移 $count 张底片至软件同级目录。'
                         : '已开启绿色便携模式！底片将随软件保存在同级目录，随拷随走。',
-                    style: const TextStyle(color: AppTheme.textPrimary),
+                    style: TextStyle(color: AppTheme.textPrimary),
                   ),
                 ),
               ],
@@ -194,12 +196,12 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
             backgroundColor: AppTheme.darkSurface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppTheme.darkBorder),
+              side: BorderSide(color: AppTheme.darkBorder),
             ),
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.drive_file_move_outlined, color: AppTheme.amberGold, size: 22),
-                SizedBox(width: 10),
+                const Icon(Icons.drive_file_move_outlined, color: AppTheme.amberGold, size: 22),
+                const SizedBox(width: 10),
                 Text('底片文件迁移', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16)),
               ],
             ),
@@ -209,15 +211,15 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
               children: [
                 Text(
                   '您选择将底片存储路径更改为：\n$newPath',
-                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.4),
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.4),
                 ),
                 const SizedBox(height: 14),
                 Text(
                   '当前底片库中已有 $totalPhotos 张底片。是否将现有底片文件自动复制迁移到新目录？',
-                  style: const TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, height: 1.4),
+                  style: TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, height: 1.4),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   '• 推荐选择「同步迁移现有底片」，现有底片与后续新导入均统一保存在新路径中。\n• 若选择「仅对新导入生效」，现有底片将保留在原位置。',
                   style: TextStyle(color: AppTheme.textMuted, fontSize: 11, height: 1.5),
                 ),
@@ -226,11 +228,11 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(null),
-                child: const Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+                child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
               ),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('仅对新导入生效', style: TextStyle(color: AppTheme.textSecondary)),
+                child: Text('仅对新导入生效', style: TextStyle(color: AppTheme.textSecondary)),
               ),
               ElevatedButton.icon(
                 onPressed: () => Navigator.of(ctx).pop(true),
@@ -262,7 +264,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                     migrateExisting && count > 0
                         ? '底片存储路径已更新，并成功迁移 $count 张底片文件！'
                         : '底片存储路径已更新！后续导入底片将保存在新目录。',
-                    style: const TextStyle(color: AppTheme.textPrimary),
+                    style: TextStyle(color: AppTheme.textPrimary),
                   ),
                 ),
               ],
@@ -284,18 +286,112 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
     }
   }
 
+  /// 绘制三态外观主题切换卡片组 (深色 / 浅色 / 跟随系统)
+  Widget _buildThemeModeSelector(BuildContext context, FilmVaultProvider provider) {
+    final currentMode = provider.themeMode;
+
+    final options = [
+      (
+        mode: ThemeMode.dark,
+        label: '深色模式',
+        desc: '经典暗房 · 沉浸护眼',
+        icon: Icons.dark_mode_outlined,
+      ),
+      (
+        mode: ThemeMode.light,
+        label: '浅色模式',
+        desc: '明亮纸感 · 胶卷典藏',
+        icon: Icons.light_mode_outlined,
+      ),
+      (
+        mode: ThemeMode.system,
+        label: '跟随系统',
+        desc: '自动匹配系统设置',
+        icon: Icons.settings_brightness_outlined,
+      ),
+    ];
+
+    return Row(
+      children: options.map((opt) {
+        final isSelected = currentMode == opt.mode;
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(
+              right: opt.mode != ThemeMode.system ? 8.0 : 0.0,
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => provider.setThemeMode(opt.mode),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppTheme.amberGold.withOpacity(0.12)
+                      : AppTheme.darkSurfaceVariant,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isSelected ? AppTheme.amberGold : AppTheme.darkBorder,
+                    width: isSelected ? 1.5 : 1.0,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          opt.icon,
+                          size: 18,
+                          color: isSelected ? AppTheme.amberGold : AppTheme.textSecondary,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          opt.label,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            color: isSelected ? AppTheme.amberGold : AppTheme.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      opt.desc,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: isSelected
+                            ? AppTheme.amberGold.withOpacity(0.85)
+                            : AppTheme.textMuted,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: AppTheme.darkSurface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: AppTheme.darkBorder),
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: AppTheme.darkBorder),
       ),
-      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       child: Container(
-        width: 560,
-        padding: const EdgeInsets.all(22),
+        width: 640,
+        padding: const EdgeInsets.all(24),
         child: Consumer<FilmVaultProvider>(
           builder: (context, provider, _) {
             final effectivePath = provider.effectiveStoragePath;
@@ -304,345 +400,372 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
             final isDefault = provider.isDefaultMode;
             final totalPhotos = provider.rolls.fold<int>(0, (sum, r) => sum + r.photos.length);
 
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 1. 顶部标题栏
-                Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: AppTheme.amberGold.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppTheme.amberGold.withOpacity(0.35)),
-                      ),
-                      child: const Icon(Icons.storage_rounded, color: AppTheme.amberGold, size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '底片存储模式与路径设置',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.textPrimary,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            '支持绿色便携模式、自定义磁盘分区或系统默认路径',
-                            style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, color: AppTheme.textMuted, size: 20),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 18),
-                const Divider(color: AppTheme.darkBorder, height: 1),
-                const SizedBox(height: 18),
-
-                // 2. 当前存储路径状态卡片
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF16161A),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isPortable
-                          ? const Color(0xFF10B981).withOpacity(0.4)
-                          : isCustom
-                              ? AppTheme.amberGold.withOpacity(0.4)
-                              : AppTheme.darkBorder,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            return SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 1. 顶部标题栏
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          Icon(
-                            isPortable
-                                ? Icons.backpack_outlined
-                                : isCustom
-                                    ? Icons.folder_special_outlined
-                                    : Icons.folder_outlined,
-                            size: 16,
-                            color: isPortable
-                                ? const Color(0xFF10B981)
-                                : isCustom
-                                    ? AppTheme.amberGold
-                                    : AppTheme.textSecondary,
-                          ),
-                          const SizedBox(width: 6),
-                          const Text(
-                            '当前底片存储位置',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textPrimary,
-                            ),
-                          ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: isPortable
-                                  ? const Color(0xFF10B981).withOpacity(0.18)
-                                  : isCustom
-                                      ? AppTheme.amberGold.withOpacity(0.18)
-                                      : AppTheme.darkSurfaceVariant,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: isPortable
-                                    ? const Color(0xFF10B981)
-                                    : isCustom
-                                        ? AppTheme.amberGold
-                                        : AppTheme.darkBorder,
-                                width: 0.8,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  isPortable
-                                      ? '🎒 绿色便携模式 (随软件)'
-                                      : isCustom
-                                          ? '📁 自定义指定路径'
-                                          : '💻 系统默认路径',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: isPortable
-                                        ? const Color(0xFF10B981)
-                                        : isCustom
-                                            ? AppTheme.amberGold
-                                            : AppTheme.textMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      // 路径文字与复制
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        width: 38,
+                        height: 38,
                         decoration: BoxDecoration(
-                          color: AppTheme.darkBg,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppTheme.darkBorder.withOpacity(0.6)),
+                          color: AppTheme.amberGold.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppTheme.amberGold.withOpacity(0.35)),
                         ),
-                        child: Row(
+                        child: const Icon(Icons.settings_outlined, color: AppTheme.amberGold, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: SelectableText(
-                                effectivePath.isEmpty ? '正在获取路径...' : effectivePath,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontFamily: 'monospace',
-                                  color: isPortable
-                                      ? const Color(0xFF34D399)
-                                      : isCustom
-                                          ? AppTheme.amberGold
-                                          : AppTheme.textSecondary,
-                                  height: 1.3,
-                                ),
+                            Text(
+                              '应用偏好设置',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.textPrimary,
                               ),
                             ),
-                            IconButton(
-                              icon: const Icon(Icons.copy_outlined, size: 16, color: AppTheme.textSecondary),
-                              tooltip: '复制路径到剪贴板',
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                              onPressed: () {
-                                Clipboard.setData(ClipboardData(text: effectivePath));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    backgroundColor: AppTheme.darkSurfaceVariant,
-                                    content: Text('已复制存储路径到剪贴板', style: TextStyle(color: AppTheme.textPrimary)),
-                                    duration: Duration(seconds: 1),
-                                  ),
-                                );
-                              },
+                            const SizedBox(height: 2),
+                            Text(
+                              '外观主题模式与底片存储路径管理',
+                              style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Icon(Icons.photo_library_outlined, size: 13, color: AppTheme.textMuted.withOpacity(0.7)),
-                          const SizedBox(width: 5),
-                          Text(
-                            '当前底片库: ${provider.rolls.length} 卷胶卷 · 共 $totalPhotos 张底片',
-                            style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
-                          ),
-                        ],
+                      IconButton(
+                        icon: Icon(Icons.close, color: AppTheme.textMuted, size: 20),
+                        onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],
                   ),
-                ),
 
-                const SizedBox(height: 16),
+                  const SizedBox(height: 16),
+                  Divider(color: AppTheme.darkBorder, height: 1),
+                  const SizedBox(height: 16),
 
-                // 3. 操作按钮行
-                if (_isProcessing)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.amberGold),
+                  // 2. 新增：外观主题设置区块
+                  Row(
+                    children: [
+                      const Icon(Icons.palette_outlined, size: 16, color: AppTheme.amberGold),
+                      const SizedBox(width: 6),
+                      Text(
+                        '外观主题风格',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '当前：${provider.themeModeName}',
+                        style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _buildThemeModeSelector(context, provider),
+
+                  const SizedBox(height: 20),
+                  Divider(color: AppTheme.darkBorder, height: 1),
+                  const SizedBox(height: 16),
+
+                  // 3. 底片存储位置与便携模式区块标题
+                  Row(
+                    children: [
+                      Icon(
+                        isPortable
+                            ? Icons.backpack_outlined
+                            : isCustom
+                                ? Icons.folder_special_outlined
+                                : Icons.folder_outlined,
+                        size: 16,
+                        color: isPortable
+                            ? const Color(0xFF10B981)
+                            : isCustom
+                                ? AppTheme.amberGold
+                                : AppTheme.textSecondary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '底片存储模式与位置',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isPortable
+                              ? const Color(0xFF10B981).withOpacity(0.18)
+                              : isCustom
+                                  ? AppTheme.amberGold.withOpacity(0.18)
+                                  : AppTheme.darkSurfaceVariant,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: isPortable
+                                ? const Color(0xFF10B981)
+                                : isCustom
+                                    ? AppTheme.amberGold
+                                    : AppTheme.darkBorder,
+                            width: 0.8,
                           ),
-                          SizedBox(width: 12),
-                          Text('正在迁移底片文件，请稍候...', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
-                        ],
+                        ),
+                        child: Text(
+                          isPortable
+                              ? '🎒 绿色便携模式 (随软件)'
+                              : isCustom
+                                  ? '📁 自定义指定路径'
+                                  : '💻 系统默认路径',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: isPortable
+                                ? const Color(0xFF10B981)
+                                : isCustom
+                                    ? AppTheme.amberGold
+                                    : AppTheme.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  // 当前存储路径状态卡片
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.darkSurfaceVariant,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isPortable
+                            ? const Color(0xFF10B981).withOpacity(0.4)
+                            : isCustom
+                                ? AppTheme.amberGold.withOpacity(0.4)
+                                : AppTheme.darkBorder,
                       ),
                     ),
-                  )
-                else
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      // 一键开启便携模式按钮
-                      if (isPortable)
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 路径文字与复制
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFF10B981).withOpacity(0.6)),
+                            color: AppTheme.darkBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppTheme.darkBorder.withOpacity(0.6)),
                           ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
+                          child: Row(
                             children: [
-                              Icon(Icons.check_circle, size: 15, color: Color(0xFF10B981)),
-                              SizedBox(width: 6),
-                              Text(
-                                '已是便携模式 (随拷随走)',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                              Expanded(
+                                child: SelectableText(
+                                  effectivePath.isEmpty ? '正在获取路径...' : effectivePath,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontFamily: 'monospace',
+                                    color: isPortable
+                                        ? const Color(0xFF34D399)
+                                        : isCustom
+                                            ? AppTheme.amberGold
+                                            : AppTheme.textSecondary,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                icon: Icon(Icons.copy_outlined, size: 16, color: AppTheme.textSecondary),
+                                tooltip: '复制路径到剪贴板',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                onPressed: () {
+                                  Clipboard.setData(ClipboardData(text: effectivePath));
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      backgroundColor: AppTheme.darkSurfaceVariant,
+                                      content: Text('已复制存储路径到剪贴板', style: TextStyle(color: AppTheme.textPrimary)),
+                                      duration: const Duration(seconds: 1),
+                                    ),
+                                  );
+                                },
                               ),
                             ],
                           ),
-                        )
-                      else
-                        ElevatedButton.icon(
-                          onPressed: () => _enablePortableMode(context, provider),
-                          icon: const Icon(Icons.backpack_outlined, size: 16),
-                          label: const Text('一键开启便携模式'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.amberGold,
-                            foregroundColor: Colors.black,
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                          ),
                         ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(Icons.photo_library_outlined, size: 13, color: AppTheme.textMuted.withOpacity(0.7)),
+                            const SizedBox(width: 5),
+                            Text(
+                              '当前底片库: ${provider.rolls.length} 卷胶卷 · 共 $totalPhotos 张底片',
+                              style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
 
-                      // 自定义存储文件夹按钮
-                      OutlinedButton.icon(
-                        onPressed: () => _pickAndChangeStoragePath(context, provider),
-                        icon: const Icon(Icons.folder_open, size: 15, color: AppTheme.textPrimary),
-                        label: const Text('自定义存储文件夹...', style: TextStyle(fontSize: 12, color: AppTheme.textPrimary)),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: AppTheme.darkBorder),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  const SizedBox(height: 14),
+
+                  // 4. 存储操作按钮行
+                  if (_isProcessing)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.amberGold),
+                            ),
+                            const SizedBox(width: 12),
+                            Text('正在迁移底片文件，请稍候...', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
+                          ],
                         ),
                       ),
-
-                      // 在文件管理器中打开
-                      OutlinedButton.icon(
-                        onPressed: () => _openInFileManager(effectivePath),
-                        icon: const Icon(Icons.open_in_new, size: 15, color: AppTheme.textSecondary),
-                        label: Text(
-                          Platform.isMacOS ? '在访达中打开' : '在资源管理器中打开',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: AppTheme.darkBorder),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        ),
-                      ),
-
-                      // 恢复系统默认路径 (仅非默认模式时显示)
-                      if (!isDefault)
-                        TextButton.icon(
-                          onPressed: () async {
-                            await provider.resetStoragePath();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  backgroundColor: AppTheme.darkSurfaceVariant,
-                                  content: Text('已恢复为系统默认存储路径', style: TextStyle(color: AppTheme.textPrimary)),
+                    )
+                  else
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        // 一键开启便携模式按钮
+                        if (isPortable)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981).withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFF10B981).withOpacity(0.6)),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.check_circle, size: 15, color: Color(0xFF10B981)),
+                                SizedBox(width: 6),
+                                Text(
+                                  '已是便携模式 (随拷随走)',
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
                                 ),
-                              );
-                            }
-                          },
-                          icon: const Icon(Icons.restore, size: 15, color: AppTheme.textMuted),
-                          label: const Text('恢复系统默认路径', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
-                        ),
-                    ],
-                  ),
-
-                const SizedBox(height: 16),
-
-                // 4. 温馨提示卡片
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.amberGold.withOpacity(0.06),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.amberGold.withOpacity(0.18)),
-                  ),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.lightbulb_outline, size: 15, color: AppTheme.amberGold),
-                          SizedBox(width: 6),
-                          Text(
-                            '存储方案指南',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.amberGold,
+                              ],
+                            ),
+                          )
+                        else
+                          ElevatedButton.icon(
+                            onPressed: () => _enablePortableMode(context, provider),
+                            icon: const Icon(Icons.backpack_outlined, size: 16),
+                            label: const Text('一键开启便携模式'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.amberGold,
+                              foregroundColor: Colors.black,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                             ),
                           ),
-                        ],
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        '• 🎒 绿色便携模式：底片库自动保存在软件执行目录旁的 FilmVaultData/photos。无论把软件放在 D 盘还是直接放进移动硬盘或 U 盘，插到任何电脑都能随拷随走，绝不占用系统盘！\n• 📁 自定义文件夹：可将底片单独指定存放在电脑任意指定分区或外接 NAS / 高速移动固态硬盘（PSSD）中。',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppTheme.textSecondary,
-                          height: 1.5,
+
+                        // 自定义存储文件夹按钮
+                        OutlinedButton.icon(
+                          onPressed: () => _pickAndChangeStoragePath(context, provider),
+                          icon: Icon(Icons.folder_open, size: 15, color: AppTheme.textPrimary),
+                          label: Text('自定义存储文件夹...', style: TextStyle(fontSize: 12, color: AppTheme.textPrimary)),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: AppTheme.darkBorder),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          ),
                         ),
-                      ),
-                    ],
+
+                        // 在文件管理器中打开
+                        OutlinedButton.icon(
+                          onPressed: () => _openInFileManager(effectivePath),
+                          icon: Icon(Icons.open_in_new, size: 15, color: AppTheme.textSecondary),
+                          label: Text(
+                            Platform.isMacOS ? '在访达中打开' : '在资源管理器中打开',
+                            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: AppTheme.darkBorder),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          ),
+                        ),
+
+                        // 恢复系统默认路径 (仅非默认模式时显示)
+                        if (!isDefault)
+                          TextButton.icon(
+                            onPressed: () async {
+                              await provider.resetStoragePath();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: AppTheme.darkSurfaceVariant,
+                                    content: Text('已恢复为系统默认存储路径', style: TextStyle(color: AppTheme.textPrimary)),
+                                  ),
+                                );
+                              }
+                            },
+                            icon: Icon(Icons.restore, size: 15, color: AppTheme.textMuted),
+                            label: Text('恢复系统默认路径', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
+                          ),
+                      ],
+                    ),
+
+                  const SizedBox(height: 14),
+
+                  // 5. 温馨提示卡片
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.amberGold.withOpacity(0.06),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.amberGold.withOpacity(0.18)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.lightbulb_outline, size: 15, color: AppTheme.amberGold),
+                            SizedBox(width: 6),
+                            Text(
+                              '存储方案指南',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.amberGold,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '• 🎒 绿色便携模式：底片库自动保存在软件执行目录旁的 FilmVaultData/photos。无论把软件放在 D 盘还是直接放进移动硬盘或 U 盘，插到任何电脑都能随拷随走，绝不占用系统盘！\n• 📁 自定义文件夹：可将底片单独指定存放在电脑任意指定分区或外接 NAS / 高速移动固态硬盘（PSSD）中。',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.textSecondary,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             );
           },
         ),

@@ -45,19 +45,19 @@ class ImportSourceDialog {
                         ),
                         Text(
                           '为【${roll.filmStock}】添加拍摄底片',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                          style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(ctx).pop(),
-                    icon: const Icon(Icons.close, color: AppTheme.textMuted),
+                    icon: Icon(Icons.close, color: AppTheme.textMuted),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              const Divider(color: AppTheme.darkBorder, height: 1),
+              Divider(color: AppTheme.darkBorder, height: 1),
               const SizedBox(height: 12),
 
               // 方式 A 安全存储机制说明
@@ -90,7 +90,7 @@ class ImportSourceDialog {
                 tileColor: AppTheme.darkSurfaceVariant,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: AppTheme.darkBorder),
+                  side: BorderSide(color: AppTheme.darkBorder),
                 ),
                 leading: Container(
                   padding: const EdgeInsets.all(10),
@@ -100,15 +100,15 @@ class ImportSourceDialog {
                   ),
                   child: const Icon(Icons.photo_library_outlined, color: AppTheme.amberGold, size: 22),
                 ),
-                title: const Text(
+                title: Text(
                   '从本地相册导入',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   '支持多选手机或电脑相册中的照片',
                   style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                 ),
-                trailing: const Icon(Icons.chevron_right, color: AppTheme.textMuted),
+                trailing: Icon(Icons.chevron_right, color: AppTheme.textMuted),
                 onTap: () async {
                   Navigator.of(ctx).pop();
                   await _executeImport(context, roll, ImportSource.gallery);
@@ -123,7 +123,7 @@ class ImportSourceDialog {
                 tileColor: AppTheme.darkSurfaceVariant,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: AppTheme.darkBorder),
+                  side: BorderSide(color: AppTheme.darkBorder),
                 ),
                 leading: Container(
                   padding: const EdgeInsets.all(10),
@@ -133,15 +133,15 @@ class ImportSourceDialog {
                   ),
                   child: const Icon(Icons.folder_open_outlined, color: AppTheme.fujiGreen, size: 22),
                 ),
-                title: const Text(
+                title: Text(
                   '从文件管理导入',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   '适用于导入底片扫描仪导出文件夹、TIFF/高清单反翻拍图',
                   style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                 ),
-                trailing: const Icon(Icons.chevron_right, color: AppTheme.textMuted),
+                trailing: Icon(Icons.chevron_right, color: AppTheme.textMuted),
                 onTap: () async {
                   Navigator.of(ctx).pop();
                   await _executeImport(context, roll, ImportSource.files);
@@ -193,7 +193,7 @@ class ImportSourceDialog {
               const SizedBox(width: 8),
               Text(
                 '成功为【${roll.filmStock}】导入 $count 张底片照片！',
-                style: const TextStyle(color: AppTheme.textPrimary),
+                style: TextStyle(color: AppTheme.textPrimary),
               ),
             ],
           ),

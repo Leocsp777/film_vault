@@ -39,21 +39,32 @@ class FilmVaultApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'FilmVault 胶卷档案',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
-      // 中文本地化支持 (针对系统日期与时间选择器)
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [
-        Locale('zh', 'CN'),
-        Locale('en', 'US'),
-      ],
-      home: const HomeScreen(),
+    return Consumer<FilmVaultProvider>(
+      builder: (context, provider, _) {
+        return MaterialApp(
+          title: 'FilmVault 胶卷档案',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: provider.themeMode,
+          builder: (context, child) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            AppTheme.updateMode(isDark);
+            return child!;
+          },
+          // 中文本地化支持 (针对系统日期与时间选择器)
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [
+            Locale('zh', 'CN'),
+            Locale('en', 'US'),
+          ],
+          home: const HomeScreen(),
+        );
+      },
     );
   }
 }

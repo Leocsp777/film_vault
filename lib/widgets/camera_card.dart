@@ -126,12 +126,12 @@ class CameraCard extends StatelessWidget {
                       PopupMenuButton<String>(
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        icon: const Icon(Icons.more_vert, color: AppTheme.textMuted, size: 20),
+                        icon: Icon(Icons.more_vert, color: AppTheme.textMuted, size: 20),
                         tooltip: '相机操作',
                         color: AppTheme.darkSurfaceVariant,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
-                          side: const BorderSide(color: AppTheme.darkBorder),
+                          side: BorderSide(color: AppTheme.darkBorder),
                         ),
                         onSelected: (val) {
                           if (val == 'edit') onEditPressed();
@@ -410,7 +410,7 @@ class CameraCard extends StatelessWidget {
         children: [
           Icon(icon, size: 13, color: AppTheme.textMuted),
           const SizedBox(width: 4),
-          Text(text, style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+          Text(text, style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
         ],
       ),
     );

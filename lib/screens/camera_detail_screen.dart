@@ -35,15 +35,15 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.darkSurface,
-        title: const Text('确认删除该相机？', style: TextStyle(color: AppTheme.textPrimary)),
+        title: Text('确认删除该相机？', style: TextStyle(color: AppTheme.textPrimary)),
         content: Text(
           '删除【${camera.name}】不会删除已拍摄的胶卷和底片，仅会从您的相机机库与快捷标签中移除。',
-          style: const TextStyle(color: AppTheme.textSecondary),
+          style: TextStyle(color: AppTheme.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+            child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
@@ -90,12 +90,12 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                     ),
                   ),
                 ),
-                const Divider(color: AppTheme.darkBorder),
+                Divider(color: AppTheme.darkBorder),
                 ...rolls.map((r) => ListTile(
                       leading: const Icon(Icons.camera_roll, color: AppTheme.amberGold),
-                      title: Text(r.filmStock, style: const TextStyle(color: AppTheme.textPrimary)),
+                      title: Text(r.filmStock, style: TextStyle(color: AppTheme.textPrimary)),
                       subtitle: Text('当前 ${r.photoCount} 张底片 · ${r.format.displayName}',
-                          style: const TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+                          style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
                       onTap: () {
                         Navigator.of(ctx).pop();
                         ImportSourceDialog.show(context: context, roll: r);
@@ -229,7 +229,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                             ),
 
                             const SizedBox(height: 16),
-                            const Divider(color: AppTheme.darkBorder, height: 1),
+                            Divider(color: AppTheme.darkBorder, height: 1),
                             const SizedBox(height: 14),
 
                             // 统计与快速装卷操作
@@ -422,11 +422,11 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+        Text(label, style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
         const SizedBox(height: 2),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
             color: AppTheme.textPrimary,
@@ -480,7 +480,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                       ? '您可以直接为现有胶卷导入底片照片，或为此机开启新卷'
                       : '为此相机开启第一卷胶卷并导入底片，开启光影档案',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textMuted, height: 1.5),
+                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted, height: 1.5),
                 ),
                 const SizedBox(height: 20),
                 Wrap(
@@ -790,15 +790,15 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.darkSurface,
-        title: const Text('确认删除该卷？', style: TextStyle(color: AppTheme.textPrimary)),
+        title: Text('确认删除该卷？', style: TextStyle(color: AppTheme.textPrimary)),
         content: Text(
           '删除【${roll.filmStock}】将移除该胶卷及内部关联的 ${roll.photoCount} 张底片记录。',
-          style: const TextStyle(color: AppTheme.textSecondary),
+          style: TextStyle(color: AppTheme.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+            child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),

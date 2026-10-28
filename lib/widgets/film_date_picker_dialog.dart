@@ -114,7 +114,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
       backgroundColor: AppTheme.darkSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: AppTheme.darkBorder),
+        side: BorderSide(color: AppTheme.darkBorder),
       ),
       clipBehavior: Clip.antiAlias,
       child: IntrinsicHeight(
@@ -125,12 +125,12 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
             // 左侧日期预览栏（月日完整排在一行，杜绝断行）
             Container(
               width: 168,
-              color: const Color(0xFF18181C),
+              color: AppTheme.darkSurfaceVariant,
               padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     '选择日期',
                     style: TextStyle(
                       fontSize: 13,
@@ -142,7 +142,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                   // 所选年份
                   Text(
                     '${_selectedDate.year}年',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
                       color: AppTheme.textSecondary,
@@ -155,7 +155,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       '${_selectedDate.month}月${_selectedDate.day}日',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.bold,
                         color: AppTheme.textPrimary,
@@ -176,13 +176,13 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                     ),
                   ),
                   const Spacer(),
-                  const Icon(Icons.edit_calendar_outlined, size: 20, color: AppTheme.textMuted),
+                  Icon(Icons.edit_calendar_outlined, size: 20, color: AppTheme.textMuted),
                 ],
               ),
             ),
 
             // 中间分割线
-            const VerticalDivider(width: 1, color: AppTheme.darkBorder),
+            VerticalDivider(width: 1, color: AppTheme.darkBorder),
 
             // 右侧日历面板与操作按钮
             Container(
@@ -239,14 +239,14 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                         const Spacer(),
                         if (_mode == _PickerMode.day) ...[
                           IconButton(
-                            icon: const Icon(Icons.chevron_left, color: AppTheme.textSecondary, size: 20),
+                            icon: Icon(Icons.chevron_left, color: AppTheme.textSecondary, size: 20),
                             tooltip: '上一月',
                             onPressed: _goToPreviousMonth,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.chevron_right, color: AppTheme.textSecondary, size: 20),
+                            icon: Icon(Icons.chevron_right, color: AppTheme.textSecondary, size: 20),
                             tooltip: '下一月',
                             onPressed: _goToNextMonth,
                             padding: EdgeInsets.zero,
@@ -264,7 +264,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                     ),
                   ),
 
-                  const Divider(color: AppTheme.darkBorder, height: 1),
+                  Divider(color: AppTheme.darkBorder, height: 1),
 
                   // 内容主体区域（固定高度 260px，切换模式丝滑平稳）
                   SizedBox(
@@ -272,7 +272,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                     child: _buildBody(),
                   ),
 
-                  const Divider(color: AppTheme.darkBorder, height: 1),
+                  Divider(color: AppTheme.darkBorder, height: 1),
 
                   // 底部操作按钮
                   Padding(
