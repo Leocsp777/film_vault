@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,14 +9,27 @@ import 'package:film_vault/services/storage_service.dart';
 import 'package:film_vault/theme/app_theme.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late StorageService storageService;
 
   setUp(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (MethodCall methodCall) async {
+        return '.';
+      },
+    );
     SharedPreferences.setMockInitialValues({});
     storageService = StorageService();
   });
 
   testWidgets('HomeScreen displays Open New Roll button and opens NewRollSheet', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final provider = FilmVaultProvider(storageService: storageService);
     await provider.initialize();
 
@@ -30,6 +44,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     // 验证初始状态：存在“打开新卷”按钮与空状态提示
     expect(find.text('打开新卷'), findsWidgets);

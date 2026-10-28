@@ -7,93 +7,96 @@ class AppTheme {
   static const Color fujiGreen = Color(0xFF27AE60);    // 富士绿
   static const Color ilfordSilver = Color(0xFFBDC3C7); // 伊尔福黑白银
 
-  // 1. 深色模式基准色彩 (暗房暗调 · 沉浸护眼)
-  static const Color darkBgBase = Color(0xFF111113);
-  static const Color darkSurfaceBase = Color(0xFF1B1B1F);
-  static const Color darkSurfaceVariantBase = Color(0xFF26262D);
-  static const Color darkBorderBase = Color(0xFF32323B);
-  static const Color darkTextPrimaryBase = Color(0xFFEEEEF0);
-  static const Color darkTextSecondaryBase = Color(0xFF9E9EA8);
-  static const Color darkTextMutedBase = Color(0xFF6E6E78);
+  // 1. 深色模式基准色彩 (经典暗房风格 · 沉浸护眼)
+  static const Color darkBg = Color(0xFF111113);
+  static const Color darkSurface = Color(0xFF1B1B1F);
+  static const Color darkSurfaceVariant = Color(0xFF26262D);
+  static const Color darkBorder = Color(0xFF32323B);
+  static const Color textPrimary = Color(0xFFEEEEF0);
+  static const Color textSecondary = Color(0xFF9E9EA8);
+  static const Color textMuted = Color(0xFF6E6E78);
 
   // 2. 浅色模式基准色彩 (典雅胶片画廊白 · 细腻纸质灰阶)
-  static const Color lightBgBase = Color(0xFFF6F6F9);
-  static const Color lightSurfaceBase = Color(0xFFFFFFFF);
-  static const Color lightSurfaceVariantBase = Color(0xFFEEF0F4);
-  static const Color lightBorderBase = Color(0xFFE0E0E8);
-  static const Color lightTextPrimaryBase = Color(0xFF18181C);
-  static const Color lightTextSecondaryBase = Color(0xFF5F5F6B);
-  static const Color lightTextMutedBase = Color(0xFF8C8C98);
+  static const Color lightBg = Color(0xFFF6F6F9);
+  static const Color lightSurface = Color(0xFFFFFFFF);
+  static const Color lightSurfaceVariant = Color(0xFFEEF0F4);
+  static const Color lightBorder = Color(0xFFE0E0E8);
+  static const Color lightTextPrimary = Color(0xFF18181C);
+  static const Color lightTextSecondary = Color(0xFF5F5F6B);
+  static const Color lightTextMuted = Color(0xFF8C8C98);
 
-  // 当前全局主题激活状态 (由 MaterialApp builder 实时感应更新)
-  static bool _isDark = true;
-  static bool get isDark => _isDark;
-  static void updateMode(bool isDark) {
-    _isDark = isDark;
-  }
+  // 上下文感知便捷辅助方法
+  static bool isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
 
-  // 动态感应色彩：自动根据当前激活主题模式返回对应深色或浅色
-  static Color get darkBg => _isDark ? darkBgBase : lightBgBase;
-  static Color get darkSurface => _isDark ? darkSurfaceBase : lightSurfaceBase;
-  static Color get darkSurfaceVariant => _isDark ? darkSurfaceVariantBase : lightSurfaceVariantBase;
-  static Color get darkBorder => _isDark ? darkBorderBase : lightBorderBase;
-  static Color get textPrimary => _isDark ? darkTextPrimaryBase : lightTextPrimaryBase;
-  static Color get textSecondary => _isDark ? darkTextSecondaryBase : lightTextSecondaryBase;
-  static Color get textMuted => _isDark ? darkTextMutedBase : lightTextMutedBase;
+  static Color bgOf(BuildContext context) =>
+      isDark(context) ? darkBg : lightBg;
 
-  // 语义化通用别名
-  static Color get bg => darkBg;
-  static Color get surface => darkSurface;
-  static Color get surfaceVariant => darkSurfaceVariant;
-  static Color get border => darkBorder;
+  static Color surfaceOf(BuildContext context) =>
+      isDark(context) ? darkSurface : lightSurface;
+
+  static Color surfaceVariantOf(BuildContext context) =>
+      isDark(context) ? darkSurfaceVariant : lightSurfaceVariant;
+
+  static Color borderOf(BuildContext context) =>
+      isDark(context) ? darkBorder : lightBorder;
+
+  static Color textPrimaryOf(BuildContext context) =>
+      isDark(context) ? textPrimary : lightTextPrimary;
+
+  static Color textSecondaryOf(BuildContext context) =>
+      isDark(context) ? textSecondary : lightTextSecondary;
+
+  static Color textMutedOf(BuildContext context) =>
+      isDark(context) ? textMuted : lightTextMuted;
 
   /// 深色主题配置
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: darkBgBase,
+      scaffoldBackgroundColor: darkBg,
       colorScheme: const ColorScheme.dark(
         primary: amberGold,
         secondary: fujiGreen,
-        surface: darkSurfaceBase,
-        onSurface: darkTextPrimaryBase,
+        surface: darkSurface,
+        onSurface: textPrimary,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: darkBgBase,
+        backgroundColor: darkBg,
         elevation: 0,
         centerTitle: false,
-        iconTheme: IconThemeData(color: darkTextPrimaryBase),
+        iconTheme: IconThemeData(color: textPrimary),
         titleTextStyle: TextStyle(
-          color: darkTextPrimaryBase,
+          color: textPrimary,
           fontSize: 20,
           fontWeight: FontWeight.bold,
           letterSpacing: 0.5,
         ),
       ),
       cardTheme: CardThemeData(
-        color: darkSurfaceBase,
+        color: darkSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: darkBorderBase, width: 1),
+          side: const BorderSide(color: darkBorder, width: 1),
         ),
       ),
-      dialogTheme: const DialogTheme(
-        backgroundColor: darkSurfaceBase,
+      dialogTheme: const DialogThemeData(
+        backgroundColor: darkSurface,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: darkSurfaceVariantBase,
-        hintStyle: const TextStyle(color: darkTextMutedBase, fontSize: 14),
-        labelStyle: const TextStyle(color: darkTextSecondaryBase, fontSize: 14),
+        fillColor: darkSurfaceVariant,
+        hintStyle: const TextStyle(color: textMuted, fontSize: 14),
+        labelStyle: const TextStyle(color: textSecondary, fontSize: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: darkBorderBase),
+          borderSide: const BorderSide(color: darkBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: darkBorderBase),
+          borderSide: const BorderSide(color: darkBorder),
         ),
         focusedBorder: const OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -118,8 +121,8 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: darkTextPrimaryBase,
-          side: const BorderSide(color: darkBorderBase),
+          foregroundColor: textPrimary,
+          side: const BorderSide(color: darkBorder),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
@@ -134,48 +137,48 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      scaffoldBackgroundColor: lightBgBase,
+      scaffoldBackgroundColor: lightBg,
       colorScheme: const ColorScheme.light(
         primary: amberGold,
         secondary: fujiGreen,
-        surface: lightSurfaceBase,
-        onSurface: lightTextPrimaryBase,
+        surface: lightSurface,
+        onSurface: lightTextPrimary,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: lightBgBase,
+        backgroundColor: lightBg,
         elevation: 0,
         centerTitle: false,
-        iconTheme: IconThemeData(color: lightTextPrimaryBase),
+        iconTheme: IconThemeData(color: lightTextPrimary),
         titleTextStyle: TextStyle(
-          color: lightTextPrimaryBase,
+          color: lightTextPrimary,
           fontSize: 20,
           fontWeight: FontWeight.bold,
           letterSpacing: 0.5,
         ),
       ),
       cardTheme: CardThemeData(
-        color: lightSurfaceBase,
+        color: lightSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: lightBorderBase, width: 1),
+          side: const BorderSide(color: lightBorder, width: 1),
         ),
       ),
-      dialogTheme: const DialogTheme(
-        backgroundColor: lightSurfaceBase,
+      dialogTheme: const DialogThemeData(
+        backgroundColor: lightSurface,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: lightSurfaceVariantBase,
-        hintStyle: const TextStyle(color: lightTextMutedBase, fontSize: 14),
-        labelStyle: const TextStyle(color: lightTextSecondaryBase, fontSize: 14),
+        fillColor: lightSurfaceVariant,
+        hintStyle: const TextStyle(color: lightTextMuted, fontSize: 14),
+        labelStyle: const TextStyle(color: lightTextSecondary, fontSize: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: lightBorderBase),
+          borderSide: const BorderSide(color: lightBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: lightBorderBase),
+          borderSide: const BorderSide(color: lightBorder),
         ),
         focusedBorder: const OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -200,8 +203,8 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: lightTextPrimaryBase,
-          side: const BorderSide(color: lightBorderBase),
+          foregroundColor: lightTextPrimary,
+          side: const BorderSide(color: lightBorder),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
