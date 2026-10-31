@@ -29,12 +29,13 @@ class FilmImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     if (path.isEmpty) {
       return Container(
         width: width,
         height: height,
-        color: AppTheme.darkSurfaceVariant,
-        child: Center(child: Icon(Icons.broken_image, color: AppTheme.textMuted)),
+        color: colors.surfaceVariant,
+        child: Center(child: Icon(Icons.broken_image, color: colors.textMuted)),
       );
     }
 
@@ -54,9 +55,9 @@ class FilmImage extends StatelessWidget {
         return Container(
           width: width,
           height: height,
-          color: AppTheme.darkSurfaceVariant,
-          child: const Center(
-            child: Icon(Icons.broken_image_outlined, color: AppTheme.textMuted, size: 24),
+          color: colors.surfaceVariant,
+          child: Center(
+            child: Icon(Icons.broken_image_outlined, color: colors.textMuted, size: 24),
           ),
         );
       },

@@ -13,9 +13,13 @@ class FilmSprocketBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final barBg = isDark ? const Color(0xFF161619) : const Color(0xFFE2E4EB);
+    final holeColor = isDark ? const Color(0xFF2E2E36) : const Color(0xFFFAFBFD);
+
     return Container(
       height: height,
-      color: const Color(0xFF161619),
+      color: barBg,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: List.generate(
@@ -24,7 +28,7 @@ class FilmSprocketBar extends StatelessWidget {
             width: 7,
             height: height * 0.6,
             decoration: BoxDecoration(
-              color: const Color(0xFF2E2E36),
+              color: holeColor,
               borderRadius: BorderRadius.circular(1.5),
             ),
           ),

@@ -162,6 +162,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     final provider = context.watch<FilmVaultProvider>();
     final currentRoll = provider.getRollById(widget.roll.id) ?? widget.roll;
     final photos = currentRoll.photos;
@@ -213,16 +214,17 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                         photoPath: currentPhoto.filePath,
                       );
                       if (context.mounted) {
+                        final colors = AppTheme.of(context);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            backgroundColor: AppTheme.darkSurfaceVariant,
+                            backgroundColor: colors.surfaceVariant,
                             content: Row(
                               children: [
                                 const Icon(Icons.check_circle, color: AppTheme.amberGold, size: 20),
                                 const SizedBox(width: 8),
                                 Text(
                                   '已将 #${currentPhoto.frameNumber.toString().padLeft(2, '0')} 设为胶卷封面，将在主页卡片呈现',
-                                  style: TextStyle(color: AppTheme.textPrimary),
+                                  style: TextStyle(color: colors.textPrimary),
                                 ),
                               ],
                             ),
@@ -337,7 +339,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                                         color: Colors.black.withOpacity(0.65),
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                          color: AppTheme.darkBorder.withOpacity(0.8),
+                                          color: colors.border.withOpacity(0.8),
                                         ),
                                         boxShadow: [
                                           BoxShadow(
@@ -385,7 +387,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                                         color: Colors.black.withOpacity(0.65),
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                          color: AppTheme.darkBorder.withOpacity(0.8),
+                                          color: colors.border.withOpacity(0.8),
                                         ),
                                         boxShadow: [
                                           BoxShadow(
@@ -418,7 +420,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
               // 底部元信息栏
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                color: AppTheme.darkSurface,
+                color: colors.surface,
                 child: Row(
                   children: [
                     Column(
@@ -436,7 +438,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                         const SizedBox(height: 4),
                         Text(
                           '记录时间: $dateStr',
-                          style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                          style: TextStyle(color: colors.textSecondary, fontSize: 12),
                         ),
                       ],
                     ),
@@ -460,13 +462,13 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppTheme.darkSurfaceVariant,
+                          color: colors.surfaceVariant,
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppTheme.darkBorder),
+                          border: Border.all(color: colors.border),
                         ),
                         child: Text(
                           currentRoll.cameraModel,
-                          style: TextStyle(color: AppTheme.textPrimary, fontSize: 12),
+                          style: TextStyle(color: colors.textPrimary, fontSize: 12),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -475,13 +477,13 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppTheme.darkSurfaceVariant,
+                          color: colors.surfaceVariant,
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppTheme.darkBorder),
+                          border: Border.all(color: colors.border),
                         ),
                         child: Text(
                           '🖨️ ${currentRoll.scanner}',
-                          style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                          style: TextStyle(color: colors.textMuted, fontSize: 12),
                         ),
                       ),
                   ],

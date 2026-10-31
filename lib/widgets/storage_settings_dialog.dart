@@ -65,19 +65,20 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
 
     // 如果当前已有底片，弹出二次确认与数据迁移提示
     if (totalPhotos > 0 && mounted) {
+      final colors = AppTheme.of(context);
       final choice = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: AppTheme.darkSurface,
+          backgroundColor: colors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AppTheme.darkBorder),
+            side: BorderSide(color: colors.border),
           ),
           title: Row(
             children: [
               const Icon(Icons.backpack_outlined, color: AppTheme.amberGold, size: 22),
               const SizedBox(width: 10),
-              Text('开启绿色便携模式', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16)),
+              Text('开启绿色便携模式', style: TextStyle(color: colors.textPrimary, fontSize: 16)),
             ],
           ),
           content: Column(
@@ -86,16 +87,16 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
             children: [
               Text(
                 '便携模式下，底片库将保存在当前软件所在目录下：',
-                style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.4),
+                style: TextStyle(color: colors.textSecondary, fontSize: 13, height: 1.4),
               ),
               const SizedBox(height: 6),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
-                  color: AppTheme.darkBg,
+                  color: colors.isDark ? colors.bg : colors.surfaceVariant,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.darkBorder),
+                  border: Border.all(color: colors.border),
                 ),
                 child: SelectableText(
                   portablePath,
@@ -105,23 +106,23 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
               const SizedBox(height: 14),
               Text(
                 '当前底片库中已有 $totalPhotos 张底片。是否将现有底片文件自动复制迁移到此便携目录？',
-                style: TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, height: 1.4),
+                style: TextStyle(color: colors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, height: 1.4),
               ),
               const SizedBox(height: 8),
               Text(
                 '• 推荐选择「同步迁移现有底片」：将所有底片与软件整合在一起。拷贝软件文件夹到移动硬盘或插到其他电脑，随插随用，数据完整无遗漏。\n• 若选择「仅对新导入生效」，现有底片将保留在原位置。',
-                style: TextStyle(color: AppTheme.textMuted, fontSize: 11, height: 1.5),
+                style: TextStyle(color: colors.textMuted, fontSize: 11, height: 1.5),
               ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(null),
-              child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+              child: Text('取消', style: TextStyle(color: colors.textMuted)),
             ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('仅对新导入生效', style: TextStyle(color: AppTheme.textSecondary)),
+              child: Text('仅对新导入生效', style: TextStyle(color: colors.textSecondary)),
             ),
             ElevatedButton.icon(
               onPressed: () => Navigator.of(ctx).pop(true),
@@ -140,9 +141,10 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
     try {
       final count = await provider.enablePortableMode(migrateExisting: migrateExisting);
       if (mounted) {
+        final colors = AppTheme.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: AppTheme.darkSurfaceVariant,
+            backgroundColor: colors.surfaceVariant,
             content: Row(
               children: [
                 const Icon(Icons.check_circle, color: Color(0xFF10B981), size: 20),
@@ -152,7 +154,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                     migrateExisting && count > 0
                         ? '已开启绿色便携模式！已成功迁移 $count 张底片至软件同级目录。'
                         : '已开启绿色便携模式！底片将随软件保存在同级目录，随拷随走。',
-                    style: TextStyle(color: AppTheme.textPrimary),
+                    style: TextStyle(color: colors.textPrimary),
                   ),
                 ),
               ],
@@ -190,19 +192,20 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
 
       // 如果当前已有底片，弹出二次确认与迁移选择
       if (totalPhotos > 0 && mounted) {
+        final colors = AppTheme.of(context);
         final choice = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            backgroundColor: AppTheme.darkSurface,
+            backgroundColor: colors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: AppTheme.darkBorder),
+              side: BorderSide(color: colors.border),
             ),
             title: Row(
               children: [
                 const Icon(Icons.drive_file_move_outlined, color: AppTheme.amberGold, size: 22),
                 const SizedBox(width: 10),
-                Text('底片文件迁移', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16)),
+                Text('底片文件迁移', style: TextStyle(color: colors.textPrimary, fontSize: 16)),
               ],
             ),
             content: Column(
@@ -211,28 +214,28 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
               children: [
                 Text(
                   '您选择将底片存储路径更改为：\n$newPath',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.4),
+                  style: TextStyle(color: colors.textSecondary, fontSize: 13, height: 1.4),
                 ),
                 const SizedBox(height: 14),
                 Text(
                   '当前底片库中已有 $totalPhotos 张底片。是否将现有底片文件自动复制迁移到新目录？',
-                  style: TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, height: 1.4),
+                  style: TextStyle(color: colors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, height: 1.4),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   '• 推荐选择「同步迁移现有底片」，现有底片与后续新导入均统一保存在新路径中。\n• 若选择「仅对新导入生效」，现有底片将保留在原位置。',
-                  style: TextStyle(color: AppTheme.textMuted, fontSize: 11, height: 1.5),
+                  style: TextStyle(color: colors.textMuted, fontSize: 11, height: 1.5),
                 ),
               ],
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(null),
-                child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+                child: Text('取消', style: TextStyle(color: colors.textMuted)),
               ),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text('仅对新导入生效', style: TextStyle(color: AppTheme.textSecondary)),
+                child: Text('仅对新导入生效', style: TextStyle(color: colors.textSecondary)),
               ),
               ElevatedButton.icon(
                 onPressed: () => Navigator.of(ctx).pop(true),
@@ -252,9 +255,10 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
       final count = await provider.updateStoragePath(newPath, migrateExisting: migrateExisting);
 
       if (mounted) {
+        final colors = AppTheme.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: AppTheme.darkSurfaceVariant,
+            backgroundColor: colors.surfaceVariant,
             content: Row(
               children: [
                 const Icon(Icons.check_circle, color: AppTheme.amberGold, size: 20),
@@ -264,7 +268,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                     migrateExisting && count > 0
                         ? '底片存储路径已更新，并成功迁移 $count 张底片文件！'
                         : '底片存储路径已更新！后续导入底片将保存在新目录。',
-                    style: TextStyle(color: AppTheme.textPrimary),
+                    style: TextStyle(color: colors.textPrimary),
                   ),
                 ),
               ],
@@ -288,6 +292,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
 
   /// 绘制三态外观主题切换卡片组 (深色 / 浅色 / 跟随系统)
   Widget _buildThemeModeSelector(BuildContext context, FilmVaultProvider provider) {
+    final colors = AppTheme.of(context);
     final currentMode = provider.themeMode;
 
     final options = [
@@ -295,19 +300,19 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
         mode: ThemeMode.dark,
         label: '深色模式',
         desc: '经典暗房 · 沉浸护眼',
-        icon: Icons.dark_mode_outlined,
+        icon: Icons.dark_mode,
       ),
       (
         mode: ThemeMode.light,
         label: '浅色模式',
         desc: '明亮纸感 · 胶卷典藏',
-        icon: Icons.light_mode_outlined,
+        icon: Icons.light_mode,
       ),
       (
         mode: ThemeMode.system,
         label: '跟随系统',
         desc: '自动匹配系统设置',
-        icon: Icons.settings_brightness_outlined,
+        icon: Icons.brightness_auto,
       ),
     ];
 
@@ -328,44 +333,41 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppTheme.amberGold.withOpacity(0.12)
-                      : AppTheme.darkSurfaceVariant,
+                      : colors.surfaceVariant,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isSelected ? AppTheme.amberGold : AppTheme.darkBorder,
+                    color: isSelected ? AppTheme.amberGold : colors.border,
                     width: isSelected ? 1.5 : 1.0,
                   ),
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          opt.icon,
-                          size: 18,
-                          color: isSelected ? AppTheme.amberGold : AppTheme.textSecondary,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          opt.label,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                            color: isSelected ? AppTheme.amberGold : AppTheme.textPrimary,
-                          ),
-                        ),
-                      ],
+                    Icon(
+                      opt.icon,
+                      size: 20,
+                      color: isSelected ? AppTheme.amberGold : colors.textSecondary,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      opt.label,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                        color: isSelected ? AppTheme.amberGold : colors.textPrimary,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       opt.desc,
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 10,
                         color: isSelected
                             ? AppTheme.amberGold.withOpacity(0.85)
-                            : AppTheme.textMuted,
+                            : colors.textMuted,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -382,11 +384,12 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     return Dialog(
-      backgroundColor: AppTheme.darkSurface,
+      backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: AppTheme.darkBorder),
+        side: BorderSide(color: colors.border),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       child: Container(
@@ -411,12 +414,13 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                       Container(
                         width: 38,
                         height: 38,
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: AppTheme.amberGold.withOpacity(0.15),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: AppTheme.amberGold.withOpacity(0.35)),
                         ),
-                        child: const Icon(Icons.settings_outlined, color: AppTheme.amberGold, size: 20),
+                        child: const Icon(Icons.settings, color: AppTheme.amberGold, size: 21),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -428,45 +432,40 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.bold,
-                                color: AppTheme.textPrimary,
+                                color: colors.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               '外观主题模式与底片存储路径管理',
-                              style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                              style: TextStyle(fontSize: 11, color: colors.textMuted),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
-                        icon: Icon(Icons.close, color: AppTheme.textMuted, size: 20),
+                        icon: Icon(Icons.close, color: colors.textMuted, size: 20),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],
                   ),
 
                   const SizedBox(height: 16),
-                  Divider(color: AppTheme.darkBorder, height: 1),
+                  Divider(color: colors.border, height: 1),
                   const SizedBox(height: 16),
 
                   // 2. 新增：外观主题设置区块
                   Row(
                     children: [
-                      const Icon(Icons.palette_outlined, size: 16, color: AppTheme.amberGold),
+                      const Icon(Icons.palette, size: 16, color: AppTheme.amberGold),
                       const SizedBox(width: 6),
                       Text(
                         '外观主题风格',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
+                          color: colors.textPrimary,
                         ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '当前：${provider.themeModeName}',
-                        style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
                       ),
                     ],
                   ),
@@ -474,7 +473,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                   _buildThemeModeSelector(context, provider),
 
                   const SizedBox(height: 20),
-                  Divider(color: AppTheme.darkBorder, height: 1),
+                  Divider(color: colors.border, height: 1),
                   const SizedBox(height: 16),
 
                   // 3. 底片存储位置与便携模式区块标题
@@ -491,7 +490,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                             ? const Color(0xFF10B981)
                             : isCustom
                                 ? AppTheme.amberGold
-                                : AppTheme.textSecondary,
+                                : colors.textSecondary,
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -499,7 +498,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
+                          color: colors.textPrimary,
                         ),
                       ),
                       const Spacer(),
@@ -510,14 +509,14 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                               ? const Color(0xFF10B981).withOpacity(0.18)
                               : isCustom
                                   ? AppTheme.amberGold.withOpacity(0.18)
-                                  : AppTheme.darkSurfaceVariant,
+                                  : colors.surfaceVariant,
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
                             color: isPortable
                                 ? const Color(0xFF10B981)
                                 : isCustom
                                     ? AppTheme.amberGold
-                                    : AppTheme.darkBorder,
+                                    : colors.border,
                             width: 0.8,
                           ),
                         ),
@@ -534,7 +533,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                                 ? const Color(0xFF10B981)
                                 : isCustom
                                     ? AppTheme.amberGold
-                                    : AppTheme.textMuted,
+                                    : colors.textMuted,
                           ),
                         ),
                       ),
@@ -547,14 +546,14 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppTheme.darkSurfaceVariant,
+                      color: colors.surfaceVariant,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: isPortable
                             ? const Color(0xFF10B981).withOpacity(0.4)
                             : isCustom
                                 ? AppTheme.amberGold.withOpacity(0.4)
-                                : AppTheme.darkBorder,
+                                : colors.border,
                       ),
                     ),
                     child: Column(
@@ -564,9 +563,9 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(
-                            color: AppTheme.darkBg,
+                            color: colors.isDark ? colors.bg : colors.surface,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppTheme.darkBorder.withOpacity(0.6)),
+                            border: Border.all(color: colors.border.withOpacity(0.6)),
                           ),
                           child: Row(
                             children: [
@@ -580,13 +579,13 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                                         ? const Color(0xFF34D399)
                                         : isCustom
                                             ? AppTheme.amberGold
-                                            : AppTheme.textSecondary,
+                                            : colors.textSecondary,
                                     height: 1.3,
                                   ),
                                 ),
                               ),
                               IconButton(
-                                icon: Icon(Icons.copy_outlined, size: 16, color: AppTheme.textSecondary),
+                                icon: Icon(Icons.copy_outlined, size: 16, color: colors.textSecondary),
                                 tooltip: '复制路径到剪贴板',
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
@@ -594,8 +593,8 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                                   Clipboard.setData(ClipboardData(text: effectivePath));
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      backgroundColor: AppTheme.darkSurfaceVariant,
-                                      content: Text('已复制存储路径到剪贴板', style: TextStyle(color: AppTheme.textPrimary)),
+                                      backgroundColor: colors.surfaceVariant,
+                                      content: Text('已复制存储路径到剪贴板', style: TextStyle(color: colors.textPrimary)),
                                       duration: const Duration(seconds: 1),
                                     ),
                                   );
@@ -607,11 +606,11 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                         const SizedBox(height: 8),
                         Row(
                           children: [
-                            Icon(Icons.photo_library_outlined, size: 13, color: AppTheme.textMuted.withOpacity(0.7)),
+                            Icon(Icons.photo_library_outlined, size: 13, color: colors.textMuted.withOpacity(0.7)),
                             const SizedBox(width: 5),
                             Text(
                               '当前底片库: ${provider.rolls.length} 卷胶卷 · 共 $totalPhotos 张底片',
-                              style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                              style: TextStyle(fontSize: 11, color: colors.textMuted),
                             ),
                           ],
                         ),
@@ -635,7 +634,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                               child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.amberGold),
                             ),
                             const SizedBox(width: 12),
-                            Text('正在迁移底片文件，请稍候...', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
+                            Text('正在迁移底片文件，请稍候...', style: TextStyle(color: colors.textSecondary, fontSize: 13)),
                           ],
                         ),
                       ),
@@ -683,10 +682,10 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                         // 自定义存储文件夹按钮
                         OutlinedButton.icon(
                           onPressed: () => _pickAndChangeStoragePath(context, provider),
-                          icon: Icon(Icons.folder_open, size: 15, color: AppTheme.textPrimary),
-                          label: Text('自定义存储文件夹...', style: TextStyle(fontSize: 12, color: AppTheme.textPrimary)),
+                          icon: Icon(Icons.folder_open, size: 15, color: colors.textPrimary),
+                          label: Text('自定义存储文件夹...', style: TextStyle(fontSize: 12, color: colors.textPrimary)),
                           style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: AppTheme.darkBorder),
+                            side: BorderSide(color: colors.border),
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           ),
                         ),
@@ -694,13 +693,13 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                         // 在文件管理器中打开
                         OutlinedButton.icon(
                           onPressed: () => _openInFileManager(effectivePath),
-                          icon: Icon(Icons.open_in_new, size: 15, color: AppTheme.textSecondary),
+                          icon: Icon(Icons.open_in_new, size: 15, color: colors.textSecondary),
                           label: Text(
                             Platform.isMacOS ? '在访达中打开' : '在资源管理器中打开',
-                            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                            style: TextStyle(fontSize: 12, color: colors.textSecondary),
                           ),
                           style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: AppTheme.darkBorder),
+                            side: BorderSide(color: colors.border),
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           ),
                         ),
@@ -713,14 +712,14 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    backgroundColor: AppTheme.darkSurfaceVariant,
-                                    content: Text('已恢复为系统默认存储路径', style: TextStyle(color: AppTheme.textPrimary)),
+                                    backgroundColor: colors.surfaceVariant,
+                                    content: Text('已恢复为系统默认存储路径', style: TextStyle(color: colors.textPrimary)),
                                   ),
                                 );
                               }
                             },
-                            icon: Icon(Icons.restore, size: 15, color: AppTheme.textMuted),
-                            label: Text('恢复系统默认路径', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
+                            icon: Icon(Icons.restore, size: 15, color: colors.textMuted),
+                            label: Text('恢复系统默认路径', style: TextStyle(fontSize: 12, color: colors.textMuted)),
                           ),
                       ],
                     ),
@@ -757,7 +756,7 @@ class _StorageSettingsDialogState extends State<StorageSettingsDialog> {
                           '• 🎒 绿色便携模式：底片库自动保存在软件执行目录旁的 FilmVaultData/photos。无论把软件放在 D 盘还是直接放进移动硬盘或 U 盘，插到任何电脑都能随拷随走，绝不占用系统盘！\n• 📁 自定义文件夹：可将底片单独指定存放在电脑任意指定分区或外接 NAS / 高速移动固态硬盘（PSSD）中。',
                           style: TextStyle(
                             fontSize: 11,
-                            color: AppTheme.textSecondary,
+                            color: colors.textSecondary,
                             height: 1.5,
                           ),
                         ),

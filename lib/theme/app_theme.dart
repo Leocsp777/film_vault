@@ -1,5 +1,29 @@
 import 'package:flutter/material.dart';
 
+class AppColors {
+  final bool isDark;
+  final Color bg;
+  final Color surface;
+  final Color surfaceVariant;
+  final Color border;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
+  final Color amberGold;
+
+  const AppColors({
+    required this.isDark,
+    required this.bg,
+    required this.surface,
+    required this.surfaceVariant,
+    required this.border,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+    this.amberGold = AppTheme.amberGold,
+  });
+}
+
 class AppTheme {
   // 品牌胶片色调 (在深色与浅色模式下均通用且耀眼)
   static const Color amberGold = Color(0xFFF39C12);    // 柯达金 / 琥珀暖色
@@ -49,6 +73,33 @@ class AppTheme {
 
   static Color textMutedOf(BuildContext context) =>
       isDark(context) ? textMuted : lightTextMuted;
+
+  static const AppColors darkColors = AppColors(
+    isDark: true,
+    bg: darkBg,
+    surface: darkSurface,
+    surfaceVariant: darkSurfaceVariant,
+    border: darkBorder,
+    textPrimary: textPrimary,
+    textSecondary: textSecondary,
+    textMuted: textMuted,
+  );
+
+  static const AppColors lightColors = AppColors(
+    isDark: false,
+    bg: lightBg,
+    surface: lightSurface,
+    surfaceVariant: lightSurfaceVariant,
+    border: lightBorder,
+    textPrimary: lightTextPrimary,
+    textSecondary: lightTextSecondary,
+    textMuted: lightTextMuted,
+  );
+
+  static AppColors of(BuildContext context) =>
+      isDark(context) ? darkColors : lightColors;
+
+  static AppColors colors(BuildContext context) => of(context);
 
   /// 深色主题配置
   static ThemeData get darkTheme {

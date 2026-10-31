@@ -31,19 +31,20 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   int _selectedTab = 0;
 
   void _confirmDeleteCamera(BuildContext context, FilmVaultProvider provider, UserCamera camera) {
+    final colors = AppTheme.of(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.darkSurface,
-        title: Text('确认删除该相机？', style: TextStyle(color: AppTheme.textPrimary)),
+        backgroundColor: colors.surface,
+        title: Text('确认删除该相机？', style: TextStyle(color: colors.textPrimary)),
         content: Text(
           '删除【${camera.name}】不会删除已拍摄的胶卷和底片，仅会从您的相机机库与快捷标签中移除。',
-          style: TextStyle(color: AppTheme.textSecondary),
+          style: TextStyle(color: colors.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+            child: Text('取消', style: TextStyle(color: colors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
@@ -61,16 +62,17 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
 
   void _handleImportForCamera(BuildContext context, List<FilmRoll> rolls) {
     if (rolls.isEmpty) return;
+    final colors = AppTheme.of(context);
     if (rolls.length == 1) {
       ImportSourceDialog.show(context: context, roll: rolls.first);
     } else {
       // 多个胶卷时弹出选择装卷底片
       showModalBottomSheet(
         context: context,
-        backgroundColor: AppTheme.darkSurface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          side: BorderSide(color: AppTheme.darkBorder),
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          side: BorderSide(color: colors.border),
         ),
         builder: (ctx) => SafeArea(
           child: Padding(
@@ -79,23 +81,23 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                   child: Text(
                     '选择要导入底片的胶卷',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                 ),
-                Divider(color: AppTheme.darkBorder),
+                Divider(color: colors.border),
                 ...rolls.map((r) => ListTile(
                       leading: const Icon(Icons.camera_roll, color: AppTheme.amberGold),
-                      title: Text(r.filmStock, style: TextStyle(color: AppTheme.textPrimary)),
+                      title: Text(r.filmStock, style: TextStyle(color: colors.textPrimary)),
                       subtitle: Text('当前 ${r.photoCount} 张底片 · ${r.format.displayName}',
-                          style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+                          style: TextStyle(color: colors.textMuted, fontSize: 12)),
                       onTap: () {
                         Navigator.of(ctx).pop();
                         ImportSourceDialog.show(context: context, roll: r);
@@ -111,6 +113,8 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
+
     return Consumer<FilmVaultProvider>(
       builder: (context, provider, child) {
         // 获取最新相机数据（支持编辑后同步）
@@ -123,9 +127,10 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
         final photoItems = provider.getPhotosByCamera(currentCamera.name, fullName: currentCamera.fullName);
 
         return Scaffold(
-          backgroundColor: AppTheme.darkBg,
+          backgroundColor: colors.bg,
           appBar: AppBar(
-            title: Text(currentCamera.fullName),
+            backgroundColor: colors.bg,
+            title: Text(currentCamera.fullName, style: TextStyle(color: colors.textPrimary)),
             actions: [
               IconButton(
                 icon: const Icon(Icons.edit_outlined, size: 20),
@@ -147,11 +152,11 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                 child: Container(
                   margin: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppTheme.darkSurface,
+                    color: colors.surface,
                     borderRadius: BorderRadius.circular(22),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.3),
+                        color: colors.isDark ? Colors.black.withOpacity(0.3) : Colors.black.withOpacity(0.06),
                         blurRadius: 10,
                         offset: const Offset(0, 4),
                       ),
@@ -159,7 +164,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                   ),
                   foregroundDecoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: AppTheme.darkBorder, width: 1.0),
+                    border: Border.all(color: colors.border, width: 1.0),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Column(
@@ -196,10 +201,10 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                                     children: [
                                       Text(
                                         currentCamera.fullName,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 20,
                                           fontWeight: FontWeight.bold,
-                                          color: AppTheme.textPrimary,
+                                          color: colors.textPrimary,
                                           letterSpacing: 0.5,
                                         ),
                                       ),
@@ -229,15 +234,15 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                             ),
 
                             const SizedBox(height: 16),
-                            Divider(color: AppTheme.darkBorder, height: 1),
+                            Divider(color: colors.border, height: 1),
                             const SizedBox(height: 14),
 
                             // 统计与快速装卷操作
                             Row(
                               children: [
-                                _buildStatItem('拍摄胶卷', '${rolls.length} 卷'),
+                                _buildStatItem(colors, '拍摄胶卷', '${rolls.length} 卷'),
                                 const SizedBox(width: 24),
-                                _buildStatItem('已存底片', '${photoItems.length} 张'),
+                                _buildStatItem(colors, '已存底片', '${photoItems.length} 张'),
                                 const Spacer(),
                                 ElevatedButton.icon(
                                   onPressed: () {
@@ -262,7 +267,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
 
               // 2. 分类切换 Tab 栏 (琥珀金色块左右平滑物理滑动)
               SliverToBoxAdapter(
-                child: _buildSlidingTabBar(photoItems.length, rolls.length),
+                child: _buildSlidingTabBar(context, photoItems.length, rolls.length),
               ),
 
               // 3. 内容展示区 (根据选中的 Tab 动态展示)
@@ -282,15 +287,16 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   }
 
   /// 琥珀金色块左右平滑滑动的选项卡
-  Widget _buildSlidingTabBar(int photoCount, int rollCount) {
+  Widget _buildSlidingTabBar(BuildContext context, int photoCount, int rollCount) {
+    final colors = AppTheme.of(context);
     return Container(
       height: 46,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppTheme.darkSurface,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: colors.border),
       ),
       child: Stack(
         children: [
@@ -332,7 +338,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                         Icon(
                           Icons.photo_library_outlined,
                           size: 15,
-                          color: _selectedTab == 0 ? Colors.black : AppTheme.textSecondary,
+                          color: _selectedTab == 0 ? Colors.black : colors.textSecondary,
                         ),
                         const SizedBox(width: 6),
                         Text(
@@ -340,7 +346,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: _selectedTab == 0 ? FontWeight.bold : FontWeight.w500,
-                            color: _selectedTab == 0 ? Colors.black : AppTheme.textSecondary,
+                            color: _selectedTab == 0 ? Colors.black : colors.textSecondary,
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -349,7 +355,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                           decoration: BoxDecoration(
                             color: _selectedTab == 0
                                 ? Colors.black.withOpacity(0.18)
-                                : AppTheme.darkSurfaceVariant,
+                                : colors.surfaceVariant,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
@@ -357,7 +363,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: _selectedTab == 0 ? Colors.black : AppTheme.textMuted,
+                              color: _selectedTab == 0 ? Colors.black : colors.textMuted,
                             ),
                           ),
                         ),
@@ -377,7 +383,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                         Icon(
                           Icons.camera_roll_outlined,
                           size: 15,
-                          color: _selectedTab == 1 ? Colors.black : AppTheme.textSecondary,
+                          color: _selectedTab == 1 ? Colors.black : colors.textSecondary,
                         ),
                         const SizedBox(width: 6),
                         Text(
@@ -385,7 +391,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: _selectedTab == 1 ? FontWeight.bold : FontWeight.w500,
-                            color: _selectedTab == 1 ? Colors.black : AppTheme.textSecondary,
+                            color: _selectedTab == 1 ? Colors.black : colors.textSecondary,
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -394,7 +400,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                           decoration: BoxDecoration(
                             color: _selectedTab == 1
                                 ? Colors.black.withOpacity(0.18)
-                                : AppTheme.darkSurfaceVariant,
+                                : colors.surfaceVariant,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
@@ -402,7 +408,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: _selectedTab == 1 ? Colors.black : AppTheme.textMuted,
+                              color: _selectedTab == 1 ? Colors.black : colors.textMuted,
                             ),
                           ),
                         ),
@@ -418,18 +424,18 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
     );
   }
 
-  Widget _buildStatItem(String label, String value) {
+  Widget _buildStatItem(AppColors colors, String label, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+        Text(label, style: TextStyle(fontSize: 11, color: colors.textMuted)),
         const SizedBox(height: 2),
         Text(
           value,
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
-            color: AppTheme.textPrimary,
+            color: colors.textPrimary,
           ),
         ),
       ],
@@ -443,6 +449,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
     List<FilmRoll> rolls,
     UserCamera camera,
   ) {
+    final colors = AppTheme.of(context);
     if (items.isEmpty) {
       final hasRolls = rolls.isNotEmpty;
       return [
@@ -456,9 +463,9 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                   width: 80,
                   height: 80,
                   decoration: BoxDecoration(
-                    color: AppTheme.darkSurfaceVariant,
+                    color: colors.surfaceVariant,
                     shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.darkBorder, width: 2),
+                    border: Border.all(color: colors.border, width: 2),
                   ),
                   child: const Icon(Icons.photo_library_outlined, size: 38, color: AppTheme.amberGold),
                 ),
@@ -467,10 +474,10 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                   hasRolls
                       ? '已记录 ${rolls.length} 卷胶卷，但尚未导入底片'
                       : '这台【${camera.name}】还没有记录任何底片',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+                    color: colors.textPrimary,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -480,7 +487,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                       ? '您可以直接为现有胶卷导入底片照片，或为此机开启新卷'
                       : '为此相机开启第一卷胶卷并导入底片，开启光影档案',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted, height: 1.5),
+                  style: TextStyle(fontSize: 12, color: colors.textMuted, height: 1.5),
                 ),
                 const SizedBox(height: 20),
                 Wrap(
@@ -553,7 +560,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: AppTheme.darkSurface,
+                    color: colors.surface,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -635,7 +642,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                           child: Container(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: AppTheme.darkBorder, width: 1.0),
+                              border: Border.all(color: colors.border, width: 1.0),
                             ),
                           ),
                         ),
@@ -659,6 +666,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
     List<FilmRoll> rolls,
     UserCamera camera,
   ) {
+    final colors = AppTheme.of(context);
     if (rolls.isEmpty) {
       return [
         SliverToBoxAdapter(
@@ -671,27 +679,27 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                   width: 80,
                   height: 80,
                   decoration: BoxDecoration(
-                    color: AppTheme.darkSurfaceVariant,
+                    color: colors.surfaceVariant,
                     shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.darkBorder, width: 2),
+                    border: Border.all(color: colors.border, width: 2),
                   ),
                   child: const Icon(Icons.camera_roll_outlined, size: 38, color: AppTheme.amberGold),
                 ),
                 const SizedBox(height: 18),
                 Text(
                   '暂无使用【${camera.name}】拍摄的胶卷',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+                    color: colors.textPrimary,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   '为这台相机装填一卷胶卷，开始记录每次按动快门的光影',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted, height: 1.5),
+                  style: TextStyle(fontSize: 12, color: colors.textMuted, height: 1.5),
                 ),
                 const SizedBox(height: 20),
                 ElevatedButton.icon(
@@ -786,19 +794,20 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   }
 
   void _confirmDeleteRoll(BuildContext context, FilmVaultProvider provider, FilmRoll roll) {
+    final colors = AppTheme.of(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.darkSurface,
-        title: Text('确认删除该卷？', style: TextStyle(color: AppTheme.textPrimary)),
+        backgroundColor: colors.surface,
+        title: Text('确认删除该卷？', style: TextStyle(color: colors.textPrimary)),
         content: Text(
           '删除【${roll.filmStock}】将移除该胶卷及内部关联的 ${roll.photoCount} 张底片记录。',
-          style: TextStyle(color: AppTheme.textSecondary),
+          style: TextStyle(color: colors.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+            child: Text('取消', style: TextStyle(color: colors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),

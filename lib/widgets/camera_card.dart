@@ -30,6 +30,7 @@ class CameraCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     final photoCount = photoItems.length;
     // 按底片序号从 1 到最大序号升序排列（同卷内按 #01, #02... 递增，多卷时最新卷优先）
     final sortedPhotos = List<CameraPhotoItem>.from(photoItems)
@@ -45,11 +46,11 @@ class CameraCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       child: Container(
         decoration: BoxDecoration(
-          color: AppTheme.darkSurface,
+          color: colors.surface,
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.35),
+              color: colors.isDark ? Colors.black.withOpacity(0.35) : Colors.black.withOpacity(0.06),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -57,7 +58,7 @@ class CameraCard extends StatelessWidget {
         ),
         foregroundDecoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppTheme.darkBorder, width: 1.0),
+          border: Border.all(color: colors.border, width: 1.0),
         ),
         clipBehavior: Clip.antiAlias,
         child: LayoutBuilder(
@@ -92,10 +93,10 @@ class CameraCard extends StatelessWidget {
                           children: [
                             Text(
                               camera.fullName,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.bold,
-                                color: AppTheme.textPrimary,
+                                color: colors.textPrimary,
                                 letterSpacing: 0.3,
                               ),
                               maxLines: 1,
@@ -126,12 +127,12 @@ class CameraCard extends StatelessWidget {
                       PopupMenuButton<String>(
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        icon: Icon(Icons.more_vert, color: AppTheme.textMuted, size: 20),
+                        icon: Icon(Icons.more_vert, color: colors.textMuted, size: 20),
                         tooltip: '相机操作',
-                        color: AppTheme.darkSurfaceVariant,
+                        color: colors.surfaceVariant,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
-                          side: BorderSide(color: AppTheme.darkBorder),
+                          side: BorderSide(color: colors.border),
                         ),
                         onSelected: (val) {
                           if (val == 'edit') onEditPressed();
@@ -139,23 +140,23 @@ class CameraCard extends StatelessWidget {
                           if (val == 'delete') onDeletePressed();
                         },
                         itemBuilder: (context) => [
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'add_roll',
                             child: Row(
                               children: [
-                                Icon(Icons.camera_roll, size: 16, color: AppTheme.amberGold),
-                                SizedBox(width: 8),
-                                Text('为此机装卷', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13)),
+                                const Icon(Icons.camera_roll, size: 16, color: AppTheme.amberGold),
+                                const SizedBox(width: 8),
+                                Text('为此机装卷', style: TextStyle(color: colors.textPrimary, fontSize: 13)),
                               ],
                             ),
                           ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'edit',
                             child: Row(
                               children: [
-                                Icon(Icons.edit_outlined, size: 16, color: AppTheme.textSecondary),
-                                SizedBox(width: 8),
-                                Text('编辑信息', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13)),
+                                Icon(Icons.edit_outlined, size: 16, color: colors.textSecondary),
+                                const SizedBox(width: 8),
+                                Text('编辑信息', style: TextStyle(color: colors.textPrimary, fontSize: 13)),
                               ],
                             ),
                           ),
@@ -207,9 +208,9 @@ class CameraCard extends StatelessWidget {
                                     width: itemWidth - 6,
                                     margin: const EdgeInsets.symmetric(horizontal: 3),
                                     decoration: BoxDecoration(
-                                      color: AppTheme.darkBg,
+                                      color: colors.isDark ? colors.bg : colors.surfaceVariant,
                                       borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: AppTheme.darkBorder),
+                                      border: Border.all(color: colors.border),
                                     ),
                                     clipBehavior: Clip.antiAlias,
                                     child: Stack(
@@ -265,10 +266,10 @@ class CameraCard extends StatelessWidget {
                         height: 110,
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: AppTheme.darkBg.withOpacity(0.55),
+                          color: colors.isDark ? colors.bg.withOpacity(0.55) : colors.surfaceVariant.withOpacity(0.6),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: AppTheme.darkBorder.withOpacity(0.7),
+                            color: colors.border.withOpacity(0.7),
                           ),
                         ),
                         child: Stack(
@@ -295,9 +296,9 @@ class CameraCard extends StatelessWidget {
                                   rollCount > 0
                                       ? '拍摄中 · 点击导入底片'
                                       : '机身待命 · 点击装填新卷',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: AppTheme.textSecondary,
+                                    color: colors.textSecondary,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -308,7 +309,7 @@ class CameraCard extends StatelessWidget {
                                       : '为此相机开启首卷，记录每次光影曝光',
                                   style: TextStyle(
                                     fontSize: 10,
-                                    color: AppTheme.textMuted.withOpacity(0.7),
+                                    color: colors.textMuted.withOpacity(0.7),
                                   ),
                                 ),
                               ],
@@ -325,13 +326,13 @@ class CameraCard extends StatelessWidget {
                   // 统计数据与状态条
                   Row(
                     children: [
-                      _buildChip(Icons.camera_roll_outlined, '$rollCount 卷拍摄'),
+                      _buildChip(colors, Icons.camera_roll_outlined, '$rollCount 卷拍摄'),
                       const SizedBox(width: 8),
-                      _buildChip(Icons.photo_library_outlined, '$photoCount 张底片'),
+                      _buildChip(colors, Icons.photo_library_outlined, '$photoCount 张底片'),
                       const Spacer(),
-                      const Text(
+                      Text(
                         '📷 经典在库',
-                        style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                        style: TextStyle(fontSize: 11, color: colors.textMuted),
                       ),
                     ],
                   ),
@@ -355,7 +356,7 @@ class CameraCard extends StatelessWidget {
                       ),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppTheme.amberGold, width: 1.0),
-                        backgroundColor: AppTheme.amberGold.withOpacity(0.08),
+                        backgroundColor: AppTheme.amberGold.withOpacity(colors.isDark ? 0.08 : 0.12),
                         padding: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
@@ -397,20 +398,20 @@ class CameraCard extends StatelessWidget {
     );
   }
 
-  Widget _buildChip(IconData icon, String text) {
+  Widget _buildChip(AppColors colors, IconData icon, String text) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: AppTheme.darkSurfaceVariant,
+        color: colors.surfaceVariant,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppTheme.darkBorder),
+        border: Border.all(color: colors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: AppTheme.textMuted),
+          Icon(icon, size: 13, color: colors.textMuted),
           const SizedBox(width: 4),
-          Text(text, style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+          Text(text, style: TextStyle(fontSize: 11, color: colors.textSecondary)),
         ],
       ),
     );

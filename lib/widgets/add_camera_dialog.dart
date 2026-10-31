@@ -121,17 +121,18 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
       }
 
       if (mounted) {
+        final colors = AppTheme.of(context);
         Navigator.of(context).pop(savedCamera);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: AppTheme.darkSurfaceVariant,
+            backgroundColor: colors.surfaceVariant,
             content: Row(
               children: [
                 const Icon(Icons.check_circle, color: AppTheme.amberGold, size: 20),
                 const SizedBox(width: 8),
                 Text(
                   isEditing ? '已更新相机信息' : '已添加相机：【${savedCamera.name}】',
-                  style: TextStyle(color: AppTheme.textPrimary),
+                  style: TextStyle(color: colors.textPrimary),
                 ),
               ],
             ),
@@ -154,13 +155,14 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     final isEditing = widget.initialCamera != null;
 
     return Dialog(
-      backgroundColor: AppTheme.darkSurface,
+      backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: AppTheme.darkBorder, width: 1.5),
+        side: BorderSide(color: colors.border, width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -192,29 +194,29 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
                       children: [
                         Text(
                           isEditing ? '编辑相机' : '添加我的相机',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.textPrimary,
+                            color: colors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 2),
-                        const Text(
+                        Text(
                           '录入相机后，新卷中可一键点选快捷标签',
-                          style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                          style: TextStyle(fontSize: 11, color: colors.textMuted),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close, color: AppTheme.textMuted, size: 20),
+                    icon: Icon(Icons.close, color: colors.textMuted, size: 20),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
             ),
 
-            Divider(color: AppTheme.darkBorder, height: 1),
+            Divider(color: colors.border, height: 1),
 
             // 2. 中间表单滚动区（滑动条仅出现在此区域内部，绝不会碰到或溢出弹窗四个圆角）
             Flexible(
@@ -229,7 +231,7 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
                         // 快速点选经典相机
                         Text(
                           '快速选用经典相机型号：',
-                          style: TextStyle(fontSize: 12, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
+                          style: TextStyle(fontSize: 12, color: colors.textSecondary, fontWeight: FontWeight.w500),
                         ),
                         const SizedBox(height: 8),
                         Wrap(
@@ -239,13 +241,13 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
                             final isCurrent = _nameController.text.trim() == cam;
                             return ActionChip(
                               label: Text(cam, style: const TextStyle(fontSize: 11)),
-                              backgroundColor: isCurrent ? AppTheme.amberGold : AppTheme.darkSurfaceVariant,
+                              backgroundColor: isCurrent ? AppTheme.amberGold : colors.surfaceVariant,
                               labelStyle: TextStyle(
-                                color: isCurrent ? Colors.black : AppTheme.textPrimary,
+                                color: isCurrent ? Colors.black : colors.textPrimary,
                                 fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
                               ),
                               side: BorderSide(
-                                color: isCurrent ? AppTheme.amberGold : AppTheme.darkBorder,
+                                color: isCurrent ? AppTheme.amberGold : colors.border,
                               ),
                               onPressed: () => _applySuggestion(cam),
                             );
@@ -257,18 +259,18 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
                         // 1. 相机型号输入框
                         Text(
                           '相机型号 *',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: colors.textPrimary),
                         ),
                         const SizedBox(height: 6),
                         TextFormField(
                           controller: _nameController,
-                          style: TextStyle(color: AppTheme.textPrimary),
+                          style: TextStyle(color: colors.textPrimary),
                           decoration: InputDecoration(
                             hintText: '如: Leica M6, Nikon FM2, 玛米亚 7',
                             prefixIcon: const Icon(Icons.camera_alt_outlined, color: AppTheme.amberGold, size: 20),
                             suffixIcon: _nameController.text.isNotEmpty
                                 ? IconButton(
-                                    icon: Icon(Icons.clear, size: 16, color: AppTheme.textMuted),
+                                    icon: Icon(Icons.clear, size: 16, color: colors.textMuted),
                                     onPressed: () => setState(() => _nameController.clear()),
                                   )
                                 : null,
@@ -285,12 +287,12 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
                         // 2. 品牌 (可选)
                         Text(
                           '品牌厂商 (选填)',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: colors.textPrimary),
                         ),
                         const SizedBox(height: 6),
                         TextFormField(
                           controller: _brandController,
-                          style: TextStyle(color: AppTheme.textPrimary),
+                          style: TextStyle(color: colors.textPrimary),
                           decoration: const InputDecoration(
                             hintText: '如: 徕卡 / 尼康 / 佳能 / 哈苏',
                             prefixIcon: Icon(Icons.business_outlined, color: AppTheme.amberGold, size: 20),
@@ -300,9 +302,9 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
                         const SizedBox(height: 14),
 
                         // 3. 画幅类型 (选填)
-                        const Text(
+                        Text(
                           '画幅类型 (选填)',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: colors.textPrimary),
                         ),
                         const SizedBox(height: 8),
                         Wrap(
@@ -314,13 +316,13 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
                               label: Text(fmt, style: const TextStyle(fontSize: 11)),
                               selected: isSelected,
                               selectedColor: AppTheme.amberGold,
-                              backgroundColor: AppTheme.darkSurfaceVariant,
+                              backgroundColor: colors.surfaceVariant,
                               labelStyle: TextStyle(
-                                color: isSelected ? Colors.black : AppTheme.textPrimary,
+                                color: isSelected ? Colors.black : colors.textPrimary,
                                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                               ),
                               side: BorderSide(
-                                color: isSelected ? AppTheme.amberGold : AppTheme.darkBorder,
+                                color: isSelected ? AppTheme.amberGold : colors.border,
                               ),
                               onSelected: (selected) {
                                 setState(() {
@@ -337,7 +339,7 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
               ),
             ),
 
-            Divider(color: AppTheme.darkBorder, height: 1),
+            Divider(color: colors.border, height: 1),
 
             // 3. 固定底部按钮栏（始终吸底可见）
             Padding(
@@ -347,7 +349,7 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+                    child: Text('取消', style: TextStyle(color: colors.textMuted)),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton.icon(

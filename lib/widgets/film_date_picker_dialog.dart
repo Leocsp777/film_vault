@@ -108,13 +108,14 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     final weekdayStr = _weekdays[_selectedDate.weekday - 1];
 
     return Dialog(
-      backgroundColor: AppTheme.darkSurface,
+      backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: AppTheme.darkBorder),
+        side: BorderSide(color: colors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: IntrinsicHeight(
@@ -125,7 +126,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
             // 左侧日期预览栏（月日完整排在一行，杜绝断行）
             Container(
               width: 168,
-              color: AppTheme.darkSurfaceVariant,
+              color: colors.surfaceVariant,
               padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,7 +135,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                     '选择日期',
                     style: TextStyle(
                       fontSize: 13,
-                      color: AppTheme.textMuted,
+                      color: colors.textMuted,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -145,7 +146,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: AppTheme.textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -158,7 +159,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
+                        color: colors.textPrimary,
                         letterSpacing: 0.3,
                       ),
                       maxLines: 1,
@@ -176,18 +177,18 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                     ),
                   ),
                   const Spacer(),
-                  Icon(Icons.edit_calendar_outlined, size: 20, color: AppTheme.textMuted),
+                  Icon(Icons.edit_calendar_outlined, size: 20, color: colors.textMuted),
                 ],
               ),
             ),
 
             // 中间分割线
-            VerticalDivider(width: 1, color: AppTheme.darkBorder),
+            VerticalDivider(width: 1, color: colors.border),
 
             // 右侧日历面板与操作按钮
             Container(
               width: 336,
-              color: AppTheme.darkSurface,
+              color: colors.surface,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -218,10 +219,10 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                                       : _mode == _PickerMode.month
                                           ? '${_displayedMonth.year}年 选择月份'
                                           : '${_displayedMonth.year}年${_displayedMonth.month}月',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,
-                                    color: AppTheme.textPrimary,
+                                    color: colors.textPrimary,
                                   ),
                                 ),
                                 const SizedBox(width: 4),
@@ -239,14 +240,14 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                         const Spacer(),
                         if (_mode == _PickerMode.day) ...[
                           IconButton(
-                            icon: Icon(Icons.chevron_left, color: AppTheme.textSecondary, size: 20),
+                            icon: Icon(Icons.chevron_left, color: colors.textSecondary, size: 20),
                             tooltip: '上一月',
                             onPressed: _goToPreviousMonth,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                           ),
                           IconButton(
-                            icon: Icon(Icons.chevron_right, color: AppTheme.textSecondary, size: 20),
+                            icon: Icon(Icons.chevron_right, color: colors.textSecondary, size: 20),
                             tooltip: '下一月',
                             onPressed: _goToNextMonth,
                             padding: EdgeInsets.zero,
@@ -264,7 +265,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                     ),
                   ),
 
-                  Divider(color: AppTheme.darkBorder, height: 1),
+                  Divider(color: colors.border, height: 1),
 
                   // 内容主体区域（固定高度 260px，切换模式丝滑平稳）
                   SizedBox(
@@ -272,7 +273,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                     child: _buildBody(),
                   ),
 
-                  Divider(color: AppTheme.darkBorder, height: 1),
+                  Divider(color: colors.border, height: 1),
 
                   // 底部操作按钮
                   Padding(
@@ -320,6 +321,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
 
   /// 1. 年份选择视图（点击年份直接跳转到月份选择）
   Widget _buildYearGrid() {
+    final colors = AppTheme.of(context);
     final yearCount = widget.lastDate.year - widget.firstDate.year + 1;
 
     return Scrollbar(
@@ -352,12 +354,12 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
               decoration: BoxDecoration(
                 color: isSelected ? AppTheme.amberGold : Colors.transparent,
                 borderRadius: BorderRadius.circular(16),
-                border: isSelected ? null : Border.all(color: AppTheme.darkBorder.withOpacity(0.4)),
+                border: isSelected ? null : Border.all(color: colors.border.withOpacity(0.4)),
               ),
               child: Text(
                 '$year年',
                 style: TextStyle(
-                  color: isSelected ? Colors.black : AppTheme.textPrimary,
+                  color: isSelected ? Colors.black : colors.textPrimary,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                   fontSize: 14,
                 ),
@@ -371,6 +373,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
 
   /// 2. 月份选择视图（点击月份直接跳转到具体日）
   Widget _buildMonthGrid() {
+    final colors = AppTheme.of(context);
     return GridView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -400,16 +403,16 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
           child: Container(
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: isSelected ? AppTheme.amberGold : AppTheme.darkSurfaceVariant,
+              color: isSelected ? AppTheme.amberGold : colors.surfaceVariant,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: isSelected ? AppTheme.amberGold : AppTheme.darkBorder,
+                color: isSelected ? AppTheme.amberGold : colors.border,
               ),
             ),
             child: Text(
               '$month月',
               style: TextStyle(
-                color: isSelected ? Colors.black : AppTheme.textPrimary,
+                color: isSelected ? Colors.black : colors.textPrimary,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 fontSize: 14,
               ),
@@ -422,6 +425,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
 
   /// 3. 具体日选择视图 (日历星期与天数)
   Widget _buildDayGrid() {
+    final colors = AppTheme.of(context);
     final firstWeekday = DateTime(_displayedMonth.year, _displayedMonth.month, 1).weekday; // 1 = 周一, 7 = 周日
     final leadingEmptySlots = firstWeekday - 1;
     final daysInMonth = DateTime(_displayedMonth.year, _displayedMonth.month + 1, 0).day;
@@ -440,10 +444,10 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                 child: Center(
                   child: Text(
                     header,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textMuted,
+                      color: colors.textMuted,
                     ),
                   ),
                 ),
@@ -500,10 +504,10 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                         '$day',
                         style: TextStyle(
                           color: isOutOfRange
-                              ? AppTheme.textMuted.withOpacity(0.3)
+                              ? colors.textMuted.withOpacity(0.3)
                               : isSelected
                                   ? Colors.black
-                                  : AppTheme.textPrimary,
+                                  : colors.textPrimary,
                           fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.normal,
                           fontSize: 13,
                         ),

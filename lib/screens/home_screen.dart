@@ -5,7 +5,6 @@ import '../models/user_camera.dart';
 import '../providers/film_vault_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/add_camera_dialog.dart';
-import '../widgets/add_film_roll_icon.dart';
 import '../widgets/camera_card.dart';
 import '../widgets/film_card.dart';
 import '../widgets/import_source_dialog.dart';
@@ -27,9 +26,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
+
     return Scaffold(
-      backgroundColor: AppTheme.darkBg,
+      backgroundColor: colors.bg,
       appBar: AppBar(
+        backgroundColor: colors.bg,
         title: Row(
           children: [
             Container(
@@ -41,7 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const Icon(Icons.camera_roll, color: Colors.black, size: 20),
             ),
             const SizedBox(width: 10),
-            const Column(
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
@@ -50,11 +52,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1.0,
+                    color: colors.textPrimary,
                   ),
                 ),
                 Text(
                   '胶片相机档案与底片管理',
-                  style: TextStyle(fontSize: 10, color: AppTheme.textMuted),
+                  style: TextStyle(fontSize: 10, color: colors.textMuted),
                 ),
               ],
             ),
@@ -64,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
           // 设置（外观主题与底片存储）
           IconButton(
             icon: const Icon(
-              Icons.settings_outlined,
+              Icons.settings,
               color: AppTheme.amberGold,
               size: 21,
             ),
@@ -126,7 +129,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 12),
                   Text(
                     provider.errorMessage!,
-                    style: TextStyle(color: AppTheme.textSecondary),
+                    style: TextStyle(color: colors.textSecondary),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(
@@ -144,12 +147,12 @@ class _HomeScreenState extends State<HomeScreen> {
           return Column(
             children: [
               // 模式切换控制器：按胶卷分类 vs 按相机分类 (物理滑动琥珀金色块)
-              _buildSlidingModeBar(rolls.length, cameras.length),
+              _buildSlidingModeBar(context, rolls.length, cameras.length),
 
-              const Divider(
+              Divider(
                 height: 1,
                 thickness: 1,
-                color: AppTheme.darkBorder,
+                color: colors.border,
               ),
 
               // 主内容展示区
@@ -166,7 +169,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// 琥珀金色块左右平滑物理滑动的模式选择栏
-  Widget _buildSlidingModeBar(int rollCount, int cameraCount) {
+  Widget _buildSlidingModeBar(BuildContext context, int rollCount, int cameraCount) {
+    final colors = AppTheme.of(context);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
@@ -175,9 +179,9 @@ class _HomeScreenState extends State<HomeScreen> {
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: AppTheme.darkSurface,
+            color: colors.surface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppTheme.darkBorder),
+            border: Border.all(color: colors.border),
           ),
           child: Stack(
             children: [
@@ -219,7 +223,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             Icon(
                               Icons.camera_roll,
                               size: 16,
-                              color: _selectedTab == 0 ? Colors.black : AppTheme.textSecondary,
+                              color: _selectedTab == 0 ? Colors.black : colors.textSecondary,
                             ),
                             const SizedBox(width: 6),
                             Text(
@@ -227,7 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: _selectedTab == 0 ? FontWeight.bold : FontWeight.w500,
-                                color: _selectedTab == 0 ? Colors.black : AppTheme.textSecondary,
+                                color: _selectedTab == 0 ? Colors.black : colors.textSecondary,
                               ),
                             ),
                             const SizedBox(width: 6),
@@ -236,7 +240,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               decoration: BoxDecoration(
                                 color: _selectedTab == 0
                                     ? Colors.black.withOpacity(0.18)
-                                    : AppTheme.darkSurfaceVariant,
+                                    : colors.surfaceVariant,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -244,7 +248,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
-                                  color: _selectedTab == 0 ? Colors.black : AppTheme.textMuted,
+                                  color: _selectedTab == 0 ? Colors.black : colors.textMuted,
                                 ),
                               ),
                             ),
@@ -264,7 +268,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             Icon(
                               Icons.camera_alt,
                               size: 16,
-                              color: _selectedTab == 1 ? Colors.black : AppTheme.textSecondary,
+                              color: _selectedTab == 1 ? Colors.black : colors.textSecondary,
                             ),
                             const SizedBox(width: 6),
                             Text(
@@ -272,7 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: _selectedTab == 1 ? FontWeight.bold : FontWeight.w500,
-                                color: _selectedTab == 1 ? Colors.black : AppTheme.textSecondary,
+                                color: _selectedTab == 1 ? Colors.black : colors.textSecondary,
                               ),
                             ),
                             const SizedBox(width: 6),
@@ -281,7 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               decoration: BoxDecoration(
                                 color: _selectedTab == 1
                                     ? Colors.black.withOpacity(0.18)
-                                    : AppTheme.darkSurfaceVariant,
+                                    : colors.surfaceVariant,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -289,7 +293,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
-                                  color: _selectedTab == 1 ? Colors.black : AppTheme.textMuted,
+                                  color: _selectedTab == 1 ? Colors.black : colors.textMuted,
                                 ),
                               ),
                             ),
@@ -313,6 +317,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return _buildEmptyRollsState(context);
     }
 
+    final colors = AppTheme.of(context);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth > 650;
@@ -327,9 +333,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Text(
                       '共 ${rolls.length} 卷胶卷',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppTheme.textMuted,
+                        color: colors.textMuted,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -337,19 +343,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     PopupMenuButton<RollSortOrder>(
                       initialValue: provider.rollSortOrder,
                       tooltip: '更改排序方式',
-                      color: AppTheme.darkSurfaceVariant,
+                      color: colors.surfaceVariant,
                       elevation: 8,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(color: AppTheme.darkBorder),
+                        side: BorderSide(color: colors.border),
                       ),
                       onSelected: (order) => provider.setRollSortOrder(order),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: AppTheme.darkSurface,
+                          color: colors.surface,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppTheme.darkBorder),
+                          border: Border.all(color: colors.border),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -361,11 +367,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: AppTheme.textSecondary,
+                                color: colors.textSecondary,
                               ),
                             ),
                             const SizedBox(width: 2),
-                            Icon(Icons.arrow_drop_down, size: 16, color: AppTheme.textMuted),
+                            Icon(Icons.arrow_drop_down, size: 16, color: colors.textMuted),
                           ],
                         ),
                       ),
@@ -376,7 +382,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               const Icon(Icons.calendar_month, size: 15, color: AppTheme.amberGold),
                               const SizedBox(width: 8),
-                              Text('拍摄/添加日期 (从晚到早 · 默认)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12)),
+                              Text('拍摄/添加日期 (从晚到早 · 默认)', style: TextStyle(color: colors.textPrimary, fontSize: 12)),
                             ],
                           ),
                         ),
@@ -384,9 +390,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           value: RollSortOrder.dateAsc,
                           child: Row(
                             children: [
-                              Icon(Icons.history, size: 15, color: AppTheme.textMuted),
+                              Icon(Icons.history, size: 15, color: colors.textMuted),
                               const SizedBox(width: 8),
-                              Text('拍摄/添加日期 (从早到晚)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12)),
+                              Text('拍摄/添加日期 (从早到晚)', style: TextStyle(color: colors.textPrimary, fontSize: 12)),
                             ],
                           ),
                         ),
@@ -397,7 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               const Icon(Icons.add_circle_outline, size: 15, color: AppTheme.amberGold),
                               const SizedBox(width: 8),
-                              Text('胶卷录入时间 (最新在先)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12)),
+                              Text('胶卷录入时间 (最新在先)', style: TextStyle(color: colors.textPrimary, fontSize: 12)),
                             ],
                           ),
                         ),
@@ -405,9 +411,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           value: RollSortOrder.createdAsc,
                           child: Row(
                             children: [
-                              Icon(Icons.timelapse, size: 15, color: AppTheme.textMuted),
+                              Icon(Icons.timelapse, size: 15, color: colors.textMuted),
                               const SizedBox(width: 8),
-                              Text('胶卷录入时间 (最早在先)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12)),
+                              Text('胶卷录入时间 (最早在先)', style: TextStyle(color: colors.textPrimary, fontSize: 12)),
                             ],
                           ),
                         ),
@@ -598,6 +604,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildEmptyRollsState(BuildContext context) {
+    final colors = AppTheme.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -608,26 +615,26 @@ class _HomeScreenState extends State<HomeScreen> {
               width: 90,
               height: 90,
               decoration: BoxDecoration(
-                color: AppTheme.darkSurfaceVariant,
+                color: colors.surfaceVariant,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppTheme.darkBorder, width: 2),
+                border: Border.all(color: colors.border, width: 2),
               ),
               child: const Icon(Icons.camera_roll_outlined, size: 44, color: AppTheme.amberGold),
             ),
             const SizedBox(height: 20),
-            const Text(
+            Text(
               '还没有开启任何胶卷',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               '点击下方“打开新卷”，开始你的胶片之旅吧',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppTheme.textMuted, height: 1.5),
+              style: TextStyle(fontSize: 13, color: colors.textMuted, height: 1.5),
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
@@ -645,6 +652,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildEmptyCamerasState(BuildContext context) {
+    final colors = AppTheme.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -655,26 +663,26 @@ class _HomeScreenState extends State<HomeScreen> {
               width: 90,
               height: 90,
               decoration: BoxDecoration(
-                color: AppTheme.darkSurfaceVariant,
+                color: colors.surfaceVariant,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppTheme.darkBorder, width: 2),
+                border: Border.all(color: colors.border, width: 2),
               ),
               child: const Icon(Icons.camera_alt_outlined, size: 44, color: AppTheme.amberGold),
             ),
             const SizedBox(height: 20),
-            const Text(
+            Text(
               '还没有添加任何相机',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               '添加你的相机，即可按相机归类查看底片，并在开启新卷时一键点选快捷标签',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppTheme.textMuted, height: 1.5),
+              style: TextStyle(fontSize: 13, color: colors.textMuted, height: 1.5),
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
@@ -693,15 +701,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _handleImportForCamera(BuildContext context, List<FilmRoll> rolls) {
     if (rolls.isEmpty) return;
+    final colors = AppTheme.of(context);
     if (rolls.length == 1) {
       ImportSourceDialog.show(context: context, roll: rolls.first);
     } else {
       showModalBottomSheet(
         context: context,
-        backgroundColor: AppTheme.darkSurface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          side: BorderSide(color: AppTheme.darkBorder),
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          side: BorderSide(color: colors.border),
         ),
         builder: (ctx) => SafeArea(
           child: Padding(
@@ -710,23 +719,23 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                   child: Text(
                     '选择要导入底片的胶卷',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                 ),
-                Divider(color: AppTheme.darkBorder),
+                Divider(color: colors.border),
                 ...rolls.map((r) => ListTile(
                       leading: const Icon(Icons.camera_roll, color: AppTheme.amberGold),
-                      title: Text(r.filmStock, style: TextStyle(color: AppTheme.textPrimary)),
+                      title: Text(r.filmStock, style: TextStyle(color: colors.textPrimary)),
                       subtitle: Text('当前 ${r.photoCount} 张底片 · ${r.format.displayName}',
-                          style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+                          style: TextStyle(color: colors.textMuted, fontSize: 12)),
                       onTap: () {
                         Navigator.of(ctx).pop();
                         ImportSourceDialog.show(context: context, roll: r);
@@ -741,19 +750,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _confirmDeleteRoll(BuildContext context, FilmVaultProvider provider, FilmRoll roll) {
+    final colors = AppTheme.of(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.darkSurface,
-        title: Text('确认删除该卷？', style: TextStyle(color: AppTheme.textPrimary)),
+        backgroundColor: colors.surface,
+        title: Text('确认删除该卷？', style: TextStyle(color: colors.textPrimary)),
         content: Text(
           '删除【${roll.filmStock}】将移除该胶卷及内部关联的 ${roll.photoCount} 张底片记录。',
-          style: TextStyle(color: AppTheme.textSecondary),
+          style: TextStyle(color: colors.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+            child: Text('取消', style: TextStyle(color: colors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
@@ -769,19 +779,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _confirmDeleteCamera(BuildContext context, FilmVaultProvider provider, UserCamera camera) {
+    final colors = AppTheme.of(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.darkSurface,
-        title: Text('确认删除该相机？', style: TextStyle(color: AppTheme.textPrimary)),
+        backgroundColor: colors.surface,
+        title: Text('确认删除该相机？', style: TextStyle(color: colors.textPrimary)),
         content: Text(
           '删除【${camera.name}】不会删除已拍摄的胶卷和底片，仅会从您的相机机库与快捷标签中移除。',
-          style: TextStyle(color: AppTheme.textSecondary),
+          style: TextStyle(color: colors.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('取消', style: TextStyle(color: AppTheme.textMuted)),
+            child: Text('取消', style: TextStyle(color: colors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),

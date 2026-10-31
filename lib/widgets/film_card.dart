@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../models/film_photo.dart';
 import '../models/film_roll.dart';
 import '../theme/app_theme.dart';
 import 'film_image.dart';
@@ -24,6 +23,7 @@ class FilmCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     final brandColor = AppTheme.getBrandColorForStock(roll.filmStock);
     final dateStr = DateFormat('yyyy-MM-dd').format(roll.startDate);
     final hasCover = roll.coverPhotoPath != null && roll.coverPhotoPath!.isNotEmpty;
@@ -33,11 +33,11 @@ class FilmCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       child: Container(
         decoration: BoxDecoration(
-          color: AppTheme.darkSurface,
+          color: colors.surface,
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.35),
+              color: colors.isDark ? Colors.black.withOpacity(0.35) : Colors.black.withOpacity(0.06),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -45,7 +45,7 @@ class FilmCard extends StatelessWidget {
         ),
         foregroundDecoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppTheme.darkBorder, width: 1.0),
+          border: Border.all(color: colors.border, width: 1.0),
         ),
         clipBehavior: Clip.antiAlias,
         child: LayoutBuilder(
@@ -68,10 +68,10 @@ class FilmCard extends StatelessWidget {
                           children: [
                             Text(
                               roll.filmStock,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.bold,
-                                color: AppTheme.textPrimary,
+                                color: colors.textPrimary,
                                 letterSpacing: 0.3,
                               ),
                               maxLines: 1,
@@ -101,9 +101,9 @@ class FilmCard extends StatelessWidget {
                                   Flexible(
                                     child: Text(
                                       '📷 ${roll.cameraModel}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
-                                        color: AppTheme.textSecondary,
+                                        color: colors.textSecondary,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -120,11 +120,11 @@ class FilmCard extends StatelessWidget {
                         child: PopupMenuButton<String>(
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
-                          icon: Icon(Icons.more_vert, size: 20, color: AppTheme.textMuted),
-                          color: AppTheme.darkSurfaceVariant,
+                          icon: Icon(Icons.more_vert, size: 20, color: colors.textMuted),
+                          color: colors.surfaceVariant,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
-                            side: BorderSide(color: AppTheme.darkBorder),
+                            side: BorderSide(color: colors.border),
                           ),
                           onSelected: (val) {
                             if (val == 'edit') {
@@ -135,13 +135,13 @@ class FilmCard extends StatelessWidget {
                           },
                           itemBuilder: (context) => [
                             if (onEditPressed != null)
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'edit',
                                 child: Row(
                                   children: [
-                                    Icon(Icons.edit_outlined, size: 18, color: AppTheme.amberGold),
-                                    SizedBox(width: 8),
-                                    Text('编辑该卷', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13)),
+                                    const Icon(Icons.edit_outlined, size: 18, color: AppTheme.amberGold),
+                                    const SizedBox(width: 8),
+                                    Text('编辑该卷', style: TextStyle(color: colors.textPrimary, fontSize: 13)),
                                   ],
                                 ),
                               ),
@@ -210,9 +210,9 @@ class FilmCard extends StatelessWidget {
                       height: 95,
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: AppTheme.darkBg.withOpacity(0.55),
+                        color: colors.isDark ? colors.bg.withOpacity(0.55) : colors.surfaceVariant.withOpacity(0.6),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppTheme.darkBorder.withOpacity(0.6)),
+                        border: Border.all(color: colors.border.withOpacity(0.6)),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -223,11 +223,11 @@ class FilmCard extends StatelessWidget {
                             color: brandColor.withOpacity(0.7),
                           ),
                           const SizedBox(height: 5),
-                          const Text(
+                          Text(
                             '暂未导入照片底片',
                             style: TextStyle(
                               fontSize: 12,
-                              color: AppTheme.textSecondary,
+                              color: colors.textSecondary,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -236,7 +236,7 @@ class FilmCard extends StatelessWidget {
                             '点击下方按钮添加底片扫描件',
                             style: TextStyle(
                               fontSize: 10,
-                              color: AppTheme.textMuted.withOpacity(0.7),
+                              color: colors.textMuted.withOpacity(0.7),
                             ),
                           ),
                         ],
@@ -248,20 +248,20 @@ class FilmCard extends StatelessWidget {
                   // 时间与地点信息
                   Row(
                     children: [
-                      Icon(Icons.calendar_today_outlined, size: 12, color: AppTheme.textMuted),
+                      Icon(Icons.calendar_today_outlined, size: 12, color: colors.textMuted),
                       const SizedBox(width: 4),
                       Text(
                         dateStr,
-                        style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                        style: TextStyle(fontSize: 11, color: colors.textSecondary),
                       ),
                       const SizedBox(width: 12),
                       if (roll.endLocation.isNotEmpty) ...[
-                        Icon(Icons.place_outlined, size: 12, color: AppTheme.textMuted),
+                        Icon(Icons.place_outlined, size: 12, color: colors.textMuted),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             roll.endLocation,
-                            style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                            style: TextStyle(fontSize: 11, color: colors.textSecondary),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -274,9 +274,9 @@ class FilmCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       roll.notes,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: AppTheme.textMuted,
+                        color: colors.textMuted,
                         fontStyle: FontStyle.italic,
                       ),
                       maxLines: 1,
@@ -304,7 +304,7 @@ class FilmCard extends StatelessWidget {
                       ),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppTheme.amberGold, width: 1.0),
-                        backgroundColor: AppTheme.amberGold.withOpacity(0.08),
+                        backgroundColor: AppTheme.amberGold.withOpacity(colors.isDark ? 0.08 : 0.12),
                         padding: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
