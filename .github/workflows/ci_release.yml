@@ -84,6 +84,37 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Ensure unzip is available for Flutter setup
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            if command -v choco >/dev/null 2>&1; then
+              choco install unzip -y --no-progress || true
+            fi
+          fi
+          if [ -x /c/ProgramData/chocolatey/bin/unzip.exe ]; then
+            echo "/c/ProgramData/chocolatey/bin" >> "$GITHUB_PATH"
+          elif ! command -v unzip >/dev/null 2>&1; then
+            mkdir -p "$HOME/bin"
+            cat << 'EOF' > "$HOME/bin/unzip"
+          #!/usr/bin/env bash
+          set -e
+          DEST="."
+          ARCHIVE=""
+          while [[ $# -gt 0 ]]; do
+            case "$1" in
+              -d) DEST="$2"; shift 2 ;;
+              -*) shift ;;
+              *) ARCHIVE="$1"; shift ;;
+            esac
+          done
+          mkdir -p "$DEST"
+          7z x -y -o"$DEST" "$ARCHIVE" >/dev/null
+          EOF
+            chmod +x "$HOME/bin/unzip"
+            echo "$HOME/bin" >> "$GITHUB_PATH"
+          fi
+
       - name: Setup Flutter (3.47.7)
         uses: subosito/flutter-action@v2
         with:
