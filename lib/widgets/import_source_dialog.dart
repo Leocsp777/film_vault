@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/film_roll.dart';
-import '../providers/film_vault_provider.dart';
+import '../providers/vault_provider.dart';
 import '../services/photo_import_service.dart';
 import '../theme/app_theme.dart';
 
@@ -16,10 +16,13 @@ class ImportSourceDialog {
       builder: (ctx) {
         final colors = AppTheme.of(ctx);
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xl,
+            vertical: AppSpacing.xxl,
+          ),
           decoration: BoxDecoration(
             color: colors.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
             border: Border(
               top: BorderSide(color: colors.border, width: 1.5),
             ),
@@ -30,8 +33,8 @@ class ImportSourceDialog {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.add_photo_alternate_rounded, color: AppTheme.amberGold, size: 24),
-                  const SizedBox(width: 10),
+                  Icon(Icons.add_photo_alternate_rounded, color: colors.accentText, size: 24),
+                  const SizedBox(width: AppSpacing.sm + 2),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,14 +42,14 @@ class ImportSourceDialog {
                         Text(
                           '导入底片照片',
                           style: TextStyle(
-                            fontSize: 18,
+                            fontSize: AppFontSize.title,
                             fontWeight: FontWeight.bold,
                             color: colors.textPrimary,
                           ),
                         ),
                         Text(
                           '为【${roll.filmStock}】添加拍摄底片',
-                          style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                          style: TextStyle(fontSize: AppFontSize.caption, color: colors.textSecondary),
                         ),
                       ],
                     ),
@@ -57,57 +60,67 @@ class ImportSourceDialog {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               Divider(color: colors.border, height: 1),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
 
               // 方式 A 安全存储机制说明
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppTheme.amberGold.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.amberGold.withOpacity(0.3)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
                 ),
-                child: const Row(
+                decoration: BoxDecoration(
+                  color: AppTheme.amberGold.withValues(alpha: 0.1),
+                  borderRadius: AppRadius.smAll,
+                  border: Border.all(color: colors.accentText.withValues(alpha: 0.35)),
+                ),
+                child: Row(
                   children: [
-                    Icon(Icons.shield_outlined, size: 16, color: AppTheme.amberGold),
-                    SizedBox(width: 8),
+                    Icon(Icons.shield_outlined, size: 16, color: colors.accentText),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         '照片将复制至软件专属底片库，原图删除或移动不影响本卷',
-                        style: TextStyle(fontSize: 11, color: AppTheme.amberGold),
+                        style: TextStyle(fontSize: AppFontSize.badge, color: colors.accentText),
                       ),
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.md + 2),
 
               // 来源 1：本地相册
               ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.xs + 2,
+                ),
                 tileColor: colors.surfaceVariant,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadius.lgAll,
                   side: BorderSide(color: colors.border),
                 ),
                 leading: Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(AppSpacing.sm + 2),
                   decoration: BoxDecoration(
-                    color: AppTheme.amberGold.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(8),
+                    color: AppTheme.amberGold.withValues(alpha: 0.15),
+                    borderRadius: AppRadius.smAll,
                   ),
-                  child: const Icon(Icons.photo_library_outlined, color: AppTheme.amberGold, size: 22),
+                  child: Icon(Icons.photo_library_outlined, color: colors.accentText, size: 22),
                 ),
                 title: Text(
                   '从本地相册导入',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: colors.textPrimary),
+                  style: TextStyle(
+                    fontSize: AppFontSize.section,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textPrimary,
+                  ),
                 ),
                 subtitle: Text(
                   '支持多选手机或电脑相册中的照片',
-                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                  style: TextStyle(fontSize: AppFontSize.caption, color: colors.textSecondary),
                 ),
                 trailing: Icon(Icons.chevron_right, color: colors.textMuted),
                 onTap: () async {
@@ -116,31 +129,38 @@ class ImportSourceDialog {
                 },
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
 
               // 来源 2：文件管理
               ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.xs + 2,
+                ),
                 tileColor: colors.surfaceVariant,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadius.lgAll,
                   side: BorderSide(color: colors.border),
                 ),
                 leading: Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(AppSpacing.sm + 2),
                   decoration: BoxDecoration(
-                    color: AppTheme.fujiGreen.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(8),
+                    color: AppTheme.fujiGreen.withValues(alpha: 0.15),
+                    borderRadius: AppRadius.smAll,
                   ),
-                  child: const Icon(Icons.folder_open_outlined, color: AppTheme.fujiGreen, size: 22),
+                  child: Icon(Icons.folder_open_outlined, color: colors.fujiGreenText, size: 22),
                 ),
                 title: Text(
                   '从文件管理导入',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: colors.textPrimary),
+                  style: TextStyle(
+                    fontSize: AppFontSize.section,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textPrimary,
+                  ),
                 ),
                 subtitle: Text(
-                  '适用于导入底片扫描仪导出文件夹、TIFF/高清单反翻拍图',
-                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                  '适用于导入底片扫描仪导出文件夹，支持 JPG / PNG / HEIC / WebP',
+                  style: TextStyle(fontSize: AppFontSize.caption, color: colors.textSecondary),
                 ),
                 trailing: Icon(Icons.chevron_right, color: colors.textMuted),
                 onTap: () async {
@@ -149,7 +169,7 @@ class ImportSourceDialog {
                 },
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
             ],
           ),
         );
@@ -166,7 +186,7 @@ class ImportSourceDialog {
     final scaffold = ScaffoldMessenger.of(context);
     scaffold.showSnackBar(
       SnackBar(
-        duration: const Duration(seconds: 1),
+        duration: const Duration(seconds: 2),
         backgroundColor: colors.surfaceVariant,
         content: Row(
           children: [
@@ -182,23 +202,35 @@ class ImportSourceDialog {
       ),
     );
 
-    final provider = context.read<FilmVaultProvider>();
-    final count = await provider.importPhotos(rollId: roll.id, source: source);
-
-    if (count > 0) {
+    final provider = context.read<VaultProvider>();
+    try {
+      final count = await provider.importPhotos(rollId: roll.id, source: source);
+      scaffold.hideCurrentSnackBar();
+      if (count > 0) {
+        scaffold.showSnackBar(
+          SnackBar(
+            backgroundColor: colors.surfaceVariant,
+            content: Row(
+              children: [
+                Icon(Icons.check_circle, color: colors.accentText, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '成功为【${roll.filmStock}】导入 $count 张底片照片！',
+                    style: TextStyle(color: colors.textPrimary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      scaffold.hideCurrentSnackBar();
       scaffold.showSnackBar(
         SnackBar(
-          backgroundColor: colors.surfaceVariant,
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle, color: AppTheme.amberGold, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                '成功为【${roll.filmStock}】导入 $count 张底片照片！',
-                style: TextStyle(color: colors.textPrimary),
-              ),
-            ],
-          ),
+          backgroundColor: Colors.redAccent,
+          content: Text('导入底片失败: $e', style: const TextStyle(color: Colors.white)),
         ),
       );
     }

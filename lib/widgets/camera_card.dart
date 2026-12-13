@@ -43,21 +43,21 @@ class CameraCard extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: AppRadius.xlAll,
       child: Container(
         decoration: BoxDecoration(
           color: colors.surface,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: AppRadius.xlAll,
           boxShadow: [
             BoxShadow(
-              color: colors.isDark ? Colors.black.withOpacity(0.35) : Colors.black.withOpacity(0.06),
+              color: colors.isDark ? Colors.black.withValues(alpha: 0.35) : Colors.black.withValues(alpha: 0.06),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
           ],
         ),
         foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: AppRadius.xlAll,
           border: Border.all(color: colors.border, width: 1.0),
         ),
         clipBehavior: Clip.antiAlias,
@@ -66,7 +66,12 @@ class CameraCard extends StatelessWidget {
             final isBounded = constraints.hasBoundedHeight;
 
             final Widget content = Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.md,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: isBounded ? MainAxisSize.max : MainAxisSize.min,
@@ -76,16 +81,16 @@ class CameraCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Container(
-                        width: 44,
-                        height: 44,
+                        width: AppLayout.minTouchTarget,
+                        height: AppLayout.minTouchTarget,
                         decoration: BoxDecoration(
-                          color: AppTheme.amberGold.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppTheme.amberGold.withOpacity(0.35), width: 1.2),
+                          color: AppTheme.amberGold.withValues(alpha: 0.12),
+                          borderRadius: AppRadius.lgAll,
+                          border: Border.all(color: AppTheme.amberGold.withValues(alpha: 0.35), width: 1.2),
                         ),
-                        child: const Icon(Icons.camera_alt, color: AppTheme.amberGold, size: 22),
+                        child: Icon(Icons.camera_alt, color: colors.accentText, size: 22),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -94,7 +99,7 @@ class CameraCard extends StatelessWidget {
                             Text(
                               camera.fullName,
                               style: TextStyle(
-                                fontSize: 17,
+                                fontSize: AppFontSize.title,
                                 fontWeight: FontWeight.bold,
                                 color: colors.textPrimary,
                                 letterSpacing: 0.3,
@@ -103,20 +108,20 @@ class CameraCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                             if (camera.format != null && camera.format!.isNotEmpty) ...[
-                              const SizedBox(height: 4),
+                              const SizedBox(height: AppSpacing.xs),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.amberGold.withOpacity(0.15),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: AppTheme.amberGold.withOpacity(0.35)),
+                                  color: AppTheme.amberGold.withValues(alpha: 0.14),
+                                  borderRadius: AppRadius.smAll,
+                                  border: Border.all(color: colors.accentText.withValues(alpha: 0.35)),
                                 ),
                                 child: Text(
                                   camera.format!,
-                                  style: const TextStyle(
-                                    fontSize: 10,
+                                  style: TextStyle(
+                                    fontSize: AppFontSize.badge,
                                     fontWeight: FontWeight.bold,
-                                    color: AppTheme.amberGold,
+                                    color: colors.accentText,
                                   ),
                                 ),
                               ),
@@ -228,10 +233,10 @@ class CameraCard extends StatelessWidget {
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                                             decoration: BoxDecoration(
-                                              color: Colors.black.withOpacity(0.75),
+                                              color: Colors.black.withValues(alpha: 0.75),
                                               borderRadius: BorderRadius.circular(4),
                                               border: Border.all(
-                                                color: AppTheme.amberGold.withOpacity(0.4),
+                                                color: AppTheme.amberGold.withValues(alpha: 0.4),
                                                 width: 0.5,
                                               ),
                                             ),
@@ -239,7 +244,7 @@ class CameraCard extends StatelessWidget {
                                               '#${photo.frameNumber.toString().padLeft(2, '0')}',
                                               style: const TextStyle(
                                                 color: AppTheme.amberGold,
-                                                fontSize: 9,
+                                                fontSize: AppFontSize.badge,
                                                 fontWeight: FontWeight.bold,
                                               ),
                                             ),
@@ -266,10 +271,10 @@ class CameraCard extends StatelessWidget {
                         height: 110,
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: colors.isDark ? colors.bg.withOpacity(0.55) : colors.surfaceVariant.withOpacity(0.6),
+                          color: colors.isDark ? colors.bg.withValues(alpha: 0.55) : colors.surfaceVariant.withValues(alpha: 0.6),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: colors.border.withOpacity(0.7),
+                            color: colors.border.withValues(alpha: 0.7),
                           ),
                         ),
                         child: Stack(
@@ -278,7 +283,7 @@ class CameraCard extends StatelessWidget {
                             CustomPaint(
                               size: const Size(64, 64),
                               painter: _ViewfinderCrossPainter(
-                                color: AppTheme.amberGold.withOpacity(0.12),
+                                color: AppTheme.amberGold.withValues(alpha: 0.12),
                               ),
                             ),
                             Column(
@@ -289,7 +294,7 @@ class CameraCard extends StatelessWidget {
                                       ? Icons.add_photo_alternate_outlined
                                       : Icons.center_focus_weak,
                                   size: 24,
-                                  color: AppTheme.amberGold.withOpacity(0.75),
+                                  color: AppTheme.amberGold.withValues(alpha: 0.75),
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
@@ -308,8 +313,8 @@ class CameraCard extends StatelessWidget {
                                       ? '为此相机导入底片，记录珍贵瞬间'
                                       : '为此相机开启首卷，记录每次光影曝光',
                                   style: TextStyle(
-                                    fontSize: 10,
-                                    color: colors.textMuted.withOpacity(0.7),
+                                    fontSize: AppFontSize.badge,
+                                    color: colors.textMuted,
                                   ),
                                 ),
                               ],
@@ -339,27 +344,28 @@ class CameraCard extends StatelessWidget {
 
                   const SizedBox(height: 10),
 
-                  // 底部核心操作：为此机装卷（与胶卷卡片的“导入照片”尺寸严格一致）
+                  // 底部核心操作：为此机装卷（与胶卷卡片一致，满足 >= 44dp 触控规范）
                   SizedBox(
                     width: double.infinity,
-                    height: 36,
+                    height: AppLayout.minTouchTarget,
                     child: OutlinedButton.icon(
                       onPressed: onAddRollPressed,
-                      icon: const Icon(Icons.add_circle_outline, size: 16, color: AppTheme.amberGold),
-                      label: const Text(
+                      icon: Icon(Icons.add_circle_outline, size: 17, color: colors.accentText),
+                      label: Text(
                         '为此相机装填新卷',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppFontSize.body,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.amberGold,
+                          color: colors.accentText,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppTheme.amberGold, width: 1.0),
-                        backgroundColor: AppTheme.amberGold.withOpacity(colors.isDark ? 0.08 : 0.12),
+                        minimumSize: const Size(double.infinity, AppLayout.minTouchTarget),
+                        side: BorderSide(color: colors.accentText, width: 1.0),
+                        backgroundColor: AppTheme.amberGold.withValues(alpha: colors.isDark ? 0.08 : 0.10),
                         padding: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: AppRadius.mdAll,
                         ),
                       ),
                     ),

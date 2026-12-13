@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/film_format.dart';
 import '../models/film_roll.dart';
-import '../providers/film_vault_provider.dart';
+import '../providers/vault_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/add_camera_dialog.dart';
 import '../widgets/film_date_picker_dialog.dart';
@@ -50,6 +50,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
   final _notesController = TextEditingController();
 
   String _selectedFormatId = '135_full';
+  RollStatus _selectedStatus = RollStatus.shooting;
   DateTime _startDate = DateTime.now();
   bool _isSubmitting = false;
 
@@ -210,17 +211,15 @@ class _NewRollSheetState extends State<NewRollSheet> {
     'Silberra U400',
   ]..sort((a, b) => a.compareTo(b));
 
-  List<PopupMenuEntry<String>> _buildIndexedMenuItems() {
-    return [
-      _FilmStockIndexedMenuEntry(
-        filmStocks: _mainstreamFilmStocks,
-        onSelect: (val) {
-          setState(() {
-            _filmStockController.text = val;
-          });
-        },
-      ),
-    ];
+  Future<void> _openFilmStockPicker() async {
+    final picked = await _FilmStockPickerSheet.show(
+      context,
+      filmStocks: _mainstreamFilmStocks,
+      initialQuery: _filmStockController.text.trim(),
+    );
+    if (picked != null && mounted) {
+      _filmStockController.text = picked;
+    }
   }
 
   @override
@@ -230,6 +229,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
       final roll = widget.roll!;
       _filmStockController.text = roll.filmStock;
       _selectedFormatId = roll.formatId;
+      _selectedStatus = roll.status;
       _startDate = roll.startDate;
       _cameraController.text = roll.cameraModel;
       _locationController.text = roll.endLocation;
@@ -310,7 +310,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
     setState(() => _isSubmitting = true);
 
     try {
-      final provider = context.read<FilmVaultProvider>();
+      final provider = context.read<VaultProvider>();
       final colors = AppTheme.of(context);
       if (widget.roll != null) {
         final updatedRoll = widget.roll!.copyWith(
@@ -321,6 +321,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
           cameraModel: _cameraController.text.trim(),
           scanner: _scannerController.text.trim(),
           filmLab: _filmLabController.text.trim(),
+          status: _selectedStatus,
           notes: _notesController.text.trim(),
         );
         await provider.updateRoll(updatedRoll);
@@ -332,8 +333,8 @@ class _NewRollSheetState extends State<NewRollSheet> {
               backgroundColor: colors.surfaceVariant,
               content: Row(
                 children: [
-                  const Icon(Icons.check_circle, color: AppTheme.amberGold, size: 20),
-                  const SizedBox(width: 8),
+                  Icon(Icons.check_circle, color: colors.accentText, size: 20),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
                       '已更新胶卷档案: 【${updatedRoll.filmStock}】',
@@ -354,6 +355,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
           cameraModel: _cameraController.text.trim(),
           scanner: _scannerController.text.trim(),
           filmLab: _filmLabController.text.trim(),
+          status: _selectedStatus,
           notes: _notesController.text.trim(),
         );
 
@@ -364,8 +366,8 @@ class _NewRollSheetState extends State<NewRollSheet> {
               backgroundColor: colors.surfaceVariant,
               content: Row(
                 children: [
-                  const Icon(Icons.check_circle, color: AppTheme.amberGold, size: 20),
-                  const SizedBox(width: 8),
+                  Icon(Icons.check_circle, color: colors.accentText, size: 20),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
                       '已开启新卷: 【${newRoll.filmStock}】，照片将安全复制入底片库',
@@ -400,12 +402,12 @@ class _NewRollSheetState extends State<NewRollSheet> {
 
     return Container(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.92,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.92,
       ),
       padding: EdgeInsets.only(bottom: bottomInset),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
         border: Border(
           top: BorderSide(color: colors.border, width: 1.5),
         ),
@@ -415,38 +417,41 @@ class _NewRollSheetState extends State<NewRollSheet> {
         children: [
           // 顶部手柄
           Container(
-            margin: const EdgeInsets.only(top: 12, bottom: 8),
+            margin: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm),
             width: 42,
             height: 4,
             decoration: BoxDecoration(
-              color: colors.textMuted.withOpacity(0.4),
+              color: colors.textMuted.withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
 
           // 标题栏
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xl,
+              vertical: AppSpacing.sm,
+            ),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: AppTheme.amberGold.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(8),
+                    color: AppTheme.amberGold.withValues(alpha: 0.18),
+                    borderRadius: AppRadius.mdAll,
                   ),
                   child: Icon(
                     widget.roll != null ? Icons.edit_note : Icons.camera_roll,
-                    color: AppTheme.amberGold,
+                    color: colors.accentText,
                     size: 20,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Text(
                     widget.roll != null ? '编辑胶卷档案' : '打开新卷',
                     style: TextStyle(
-                      fontSize: 17,
+                      fontSize: AppFontSize.title,
                       fontWeight: FontWeight.bold,
                       color: colors.textPrimary,
                     ),
@@ -462,74 +467,65 @@ class _NewRollSheetState extends State<NewRollSheet> {
 
           Divider(color: colors.border, height: 1),
 
-          // 表单内容区域
+          // 表单滚动内容区域
           Flexible(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.lg,
+                AppSpacing.xl,
+                AppSpacing.xl,
+              ),
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. 胶卷型号 (Film Stock)
-                    _buildSectionHeader('胶卷型号 *', '可直接输入型号，或点击右侧下拉箭头选取胶卷'),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _filmStockController,
-                      style: TextStyle(color: colors.textPrimary),
-                      decoration: InputDecoration(
-                        hintText: '点击输入胶卷型号',
-                        prefixIcon: const FilmNegativeIcon(size: 22, color: AppTheme.amberGold),
-                        suffixIcon: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_filmStockController.text.isNotEmpty)
-                              IconButton(
-                                icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
-                                onPressed: () => setState(() => _filmStockController.clear()),
-                              ),
-                            Theme(
-                              data: Theme.of(context).copyWith(
-                                scrollbarTheme: ScrollbarThemeData(
-                                  thumbVisibility: MaterialStateProperty.all(false),
-                                  trackVisibility: MaterialStateProperty.all(false),
-                                  thickness: MaterialStateProperty.all(0),
-                                ),
-                              ),
-                              child: ScrollConfiguration(
-                                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                                child: PopupMenuButton<String>(
-                                  icon: const Icon(Icons.arrow_drop_down, color: AppTheme.amberGold, size: 28),
-                                  tooltip: '',
-                                  color: colors.surfaceVariant,
-                                  elevation: 8,
-                                  padding: EdgeInsets.zero,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    side: BorderSide(color: colors.border),
+                    // 1. 胶卷型号 (Film Stock) — 带实时清除与可搜索懒加载选择器
+                    _buildSectionHeader('胶卷型号 *', '可直接输入型号，或点击右侧按钮打开搜索列表'),
+                    const SizedBox(height: AppSpacing.sm),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _filmStockController,
+                      builder: (context, value, _) {
+                        return TextFormField(
+                          controller: _filmStockController,
+                          style: TextStyle(color: colors.textPrimary, fontSize: AppFontSize.body),
+                          decoration: InputDecoration(
+                            hintText: '点击输入胶卷型号',
+                            prefixIcon: FilmNegativeIcon(size: 22, color: colors.accentText),
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (value.text.isNotEmpty)
+                                  IconButton(
+                                    icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
+                                    tooltip: '清空胶卷型号',
+                                    onPressed: () => _filmStockController.clear(),
                                   ),
-                                  constraints: const BoxConstraints(maxHeight: 382, maxWidth: 304),
-                                  itemBuilder: (context) => _buildIndexedMenuItems(),
+                                IconButton(
+                                  icon: Icon(Icons.manage_search_rounded, color: colors.accentText, size: 24),
+                                  tooltip: '从胶卷库搜索选取',
+                                  onPressed: _openFilmStockPicker,
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) return '请输入或选择胶卷型号';
-                        return null;
+                          ),
+                          validator: (val) {
+                            if (val == null || val.trim().isEmpty) return '请输入或选择胶卷型号';
+                            return null;
+                          },
+                        );
                       },
                     ),
 
-                    const SizedBox(height: 18),
+                    const SizedBox(height: AppSpacing.xl),
 
                     // 2. 画幅规格 (Format)
                     _buildSectionHeader('画幅规格 *', '选择本次装卷的画幅尺寸'),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
                       children: FilmFormat.presets.map((fmt) {
                         final isSelected = fmt.id == _selectedFormatId;
                         final String chipLabel =
@@ -544,7 +540,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
                           labelStyle: TextStyle(
                             color: isSelected ? Colors.black : colors.textPrimary,
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            fontSize: 12,
+                            fontSize: AppFontSize.caption,
                           ),
                           side: BorderSide(
                             color: isSelected ? AppTheme.amberGold : colors.border,
@@ -556,11 +552,41 @@ class _NewRollSheetState extends State<NewRollSheet> {
                       }).toList(),
                     ),
 
-                    const SizedBox(height: 18),
+                    const SizedBox(height: AppSpacing.xl),
 
-                    // 3. 开始拍摄时间 (Start Date)
+                    // 3. 胶卷状态 (Status)
+                    _buildSectionHeader('胶卷状态', '标记本卷当前处于拍摄中、已冲洗或已归档状态'),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: RollStatus.values.map((status) {
+                        final isSelected = _selectedStatus == status;
+                        return ChoiceChip(
+                          selected: isSelected,
+                          label: Text(status.label),
+                          selectedColor: AppTheme.amberGold,
+                          backgroundColor: colors.surfaceVariant,
+                          labelStyle: TextStyle(
+                            color: isSelected ? Colors.black : colors.textPrimary,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            fontSize: AppFontSize.caption,
+                          ),
+                          side: BorderSide(
+                            color: isSelected ? AppTheme.amberGold : colors.border,
+                          ),
+                          onSelected: (val) {
+                            if (val) setState(() => _selectedStatus = status);
+                          },
+                        );
+                      }).toList(),
+                    ),
+
+                    const SizedBox(height: AppSpacing.xl),
+
+                    // 4. 开始拍摄时间 (Start Date)
                     _buildSectionHeader('开始拍摄时间 *', '记录开拍的日期'),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     TextFormField(
                       key: ValueKey(_startDate),
                       initialValue: dateDisplay,
@@ -570,116 +596,126 @@ class _NewRollSheetState extends State<NewRollSheet> {
                       onTap: _pickDate,
                       style: TextStyle(
                         color: colors.textPrimary,
-                        fontSize: 14,
+                        fontSize: AppFontSize.section,
                         fontWeight: FontWeight.w500,
                       ),
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.calendar_today_outlined, color: AppTheme.amberGold, size: 22),
+                        prefixIcon: Icon(Icons.calendar_today_outlined, color: colors.accentText, size: 22),
                         suffixIcon: IconButton(
-                          icon: const Icon(Icons.arrow_drop_down, color: AppTheme.amberGold, size: 28),
-                          tooltip: '',
+                          icon: Icon(Icons.arrow_drop_down, color: colors.accentText, size: 28),
+                          tooltip: '选择日期',
                           onPressed: _pickDate,
                         ),
                       ),
                     ),
 
-                    const SizedBox(height: 18),
+                    const SizedBox(height: AppSpacing.xl),
 
-                    // 4. 相机型号 (Camera Model)
+                    // 5. 相机型号 (Camera Model) — ValueListenableBuilder 实时联动清空按钮与芯片高亮
                     _buildSectionHeader('相机型号 *', '快捷标签仅显示您添加过的相机，点击即可填入'),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _cameraController,
-                      style: TextStyle(color: colors.textPrimary),
-                      decoration: InputDecoration(
-                        hintText: '如: Leica M6, Olympus OM-1, 宾得 67',
-                        prefixIcon: const Icon(Icons.camera_alt_outlined, color: AppTheme.amberGold, size: 22),
-                        suffixIcon: _cameraController.text.isNotEmpty
-                            ? IconButton(
-                                icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
-                                onPressed: () => setState(() => _cameraController.clear()),
-                              )
-                            : null,
-                      ),
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) return '请选择或输入相机型号';
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    // 仅显示用户添加过的相机快捷标签
-                    Consumer<FilmVaultProvider>(
-                      builder: (context, provider, _) {
-                        final userCameras = provider.cameras;
-                        if (userCameras.isEmpty) {
-                          return Row(
-                            children: [
-                              Icon(Icons.info_outline, size: 14, color: colors.textMuted),
-                              const SizedBox(width: 6),
-                              Text(
-                                '暂无已添加的相机',
-                                style: TextStyle(fontSize: 12, color: colors.textMuted),
-                              ),
-                              const SizedBox(width: 8),
-                              TextButton.icon(
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                onPressed: () async {
-                                  final newCam = await AddCameraDialog.show(context);
-                                  if (newCam != null && mounted) {
-                                    setState(() => _cameraController.text = newCam.name);
-                                  }
-                                },
-                                icon: const Icon(Icons.add, size: 14, color: AppTheme.amberGold),
-                                label: const Text('添加我的相机', style: TextStyle(color: AppTheme.amberGold, fontSize: 12)),
-                              ),
-                            ],
-                          );
-                        }
-
-                        return Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                    const SizedBox(height: AppSpacing.sm),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _cameraController,
+                      builder: (context, camValue, _) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            ...userCameras.map((cam) {
-                              final currentText = _cameraController.text.trim().toLowerCase();
-                              final isSelected = currentText == cam.name.trim().toLowerCase() ||
-                                                 currentText == cam.fullName.trim().toLowerCase();
-                              return FilterChip(
-                                selected: isSelected,
-                                avatar: Icon(
-                                  Icons.camera_alt,
-                                  size: 13,
-                                  color: isSelected ? Colors.black : AppTheme.amberGold,
-                                ),
-                                label: Text(cam.fullName, style: const TextStyle(fontSize: 11)),
-                                selectedColor: AppTheme.amberGold,
-                                labelStyle: TextStyle(
-                                  color: isSelected ? Colors.black : colors.textPrimary,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                                ),
-                                backgroundColor: colors.surfaceVariant,
-                                side: BorderSide(
-                                  color: isSelected ? AppTheme.amberGold : colors.border,
-                                ),
-                                onSelected: (_) {
-                                  setState(() => _cameraController.text = cam.name);
-                                },
-                              );
-                            }),
-                            ActionChip(
-                              avatar: const Icon(Icons.add, size: 13, color: AppTheme.amberGold),
-                              label: const Text('添加相机', style: TextStyle(fontSize: 11, color: AppTheme.amberGold)),
-                              backgroundColor: colors.surfaceVariant,
-                              side: BorderSide(color: colors.border),
-                              onPressed: () async {
-                                final newCam = await AddCameraDialog.show(context);
-                                if (newCam != null && mounted) {
-                                  setState(() => _cameraController.text = newCam.name);
+                            TextFormField(
+                              controller: _cameraController,
+                              style: TextStyle(color: colors.textPrimary, fontSize: AppFontSize.body),
+                              decoration: InputDecoration(
+                                hintText: '如: Leica M6, Olympus OM-1, 宾得 67',
+                                prefixIcon: Icon(Icons.camera_alt_outlined, color: colors.accentText, size: 22),
+                                suffixIcon: camValue.text.isNotEmpty
+                                    ? IconButton(
+                                        icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
+                                        tooltip: '清空相机型号',
+                                        onPressed: () => _cameraController.clear(),
+                                      )
+                                    : null,
+                              ),
+                              validator: (val) {
+                                if (val == null || val.trim().isEmpty) return '请选择或输入相机型号';
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Consumer<VaultProvider>(
+                              builder: (context, provider, _) {
+                                final userCameras = provider.cameras;
+                                if (userCameras.isEmpty) {
+                                  return Row(
+                                    children: [
+                                      Icon(Icons.info_outline, size: 14, color: colors.textMuted),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '暂无已添加的相机',
+                                        style: TextStyle(fontSize: AppFontSize.caption, color: colors.textMuted),
+                                      ),
+                                      const SizedBox(width: AppSpacing.sm),
+                                      TextButton.icon(
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        onPressed: () async {
+                                          final newCam = await AddCameraDialog.show(context);
+                                          if (newCam != null && mounted) {
+                                            _cameraController.text = newCam.name;
+                                          }
+                                        },
+                                        icon: Icon(Icons.add, size: 14, color: colors.accentText),
+                                        label: Text('添加我的相机', style: TextStyle(color: colors.accentText, fontSize: AppFontSize.caption)),
+                                      ),
+                                    ],
+                                  );
                                 }
+
+                                final currentText = camValue.text.trim().toLowerCase();
+                                return Wrap(
+                                  spacing: AppSpacing.sm,
+                                  runSpacing: AppSpacing.sm,
+                                  children: [
+                                    ...userCameras.map((cam) {
+                                      final isSelected = currentText == cam.name.trim().toLowerCase() ||
+                                          currentText == cam.fullName.trim().toLowerCase();
+                                      return FilterChip(
+                                        selected: isSelected,
+                                        avatar: Icon(
+                                          Icons.camera_alt,
+                                          size: 13,
+                                          color: isSelected ? Colors.black : colors.accentText,
+                                        ),
+                                        label: Text(cam.fullName, style: const TextStyle(fontSize: AppFontSize.badge)),
+                                        selectedColor: AppTheme.amberGold,
+                                        labelStyle: TextStyle(
+                                          color: isSelected ? Colors.black : colors.textPrimary,
+                                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                        ),
+                                        backgroundColor: colors.surfaceVariant,
+                                        side: BorderSide(
+                                          color: isSelected ? AppTheme.amberGold : colors.border,
+                                        ),
+                                        onSelected: (_) {
+                                          _cameraController.text = cam.name;
+                                        },
+                                      );
+                                    }),
+                                    ActionChip(
+                                      avatar: Icon(Icons.add, size: 13, color: colors.accentText),
+                                      label: Text('添加相机', style: TextStyle(fontSize: AppFontSize.badge, color: colors.accentText)),
+                                      backgroundColor: colors.surfaceVariant,
+                                      side: BorderSide(color: colors.border),
+                                      onPressed: () async {
+                                        final newCam = await AddCameraDialog.show(context);
+                                        if (newCam != null && mounted) {
+                                          _cameraController.text = newCam.name;
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                );
                               },
                             ),
                           ],
@@ -687,157 +723,187 @@ class _NewRollSheetState extends State<NewRollSheet> {
                       },
                     ),
 
-                    const SizedBox(height: 18),
+                    const SizedBox(height: AppSpacing.xl),
 
-                    // 5. 拍摄地点 (Location)
+                    // 6. 拍摄地点 (Location) — ValueListenableBuilder 实时更新清空按钮
                     _buildSectionHeader('拍摄地点', '记录本卷拍摄的城市、景点或旅程地点'),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _locationController,
-                      style: TextStyle(color: colors.textPrimary),
-                      decoration: InputDecoration(
-                        hintText: '如: 上海·外滩 / 京都·鸭川 / 冰岛环岛',
-                        prefixIcon: const Icon(Icons.place_outlined, color: AppTheme.amberGold, size: 22),
-                        suffixIcon: _locationController.text.isNotEmpty
-                            ? IconButton(
-                                icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
-                                onPressed: () => setState(() => _locationController.clear()),
-                              )
-                            : null,
-                      ),
-                    ),
-
-                    const SizedBox(height: 18),
-
-                    // 6. 扫描仪 (Scanner)
-                    _buildSectionHeader('扫描仪', '记录本卷胶卷扫描所使用的扫描仪型号（如 Noritsu HS-1800、SP-3000）'),
-                    const SizedBox(height: 8),
-                    // 常用扫描仪快捷点选标签
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: _scannerPresets.map((scanner) {
-                        final isSelected = _scannerController.text.trim() == scanner;
-                        return ActionChip(
-                          avatar: Icon(
-                            Icons.scanner_outlined,
-                            size: 13,
-                            color: isSelected ? Colors.black : AppTheme.amberGold,
+                    const SizedBox(height: AppSpacing.sm),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _locationController,
+                      builder: (context, locValue, _) {
+                        return TextFormField(
+                          controller: _locationController,
+                          style: TextStyle(color: colors.textPrimary, fontSize: AppFontSize.body),
+                          decoration: InputDecoration(
+                            hintText: '如: 上海·外滩 / 京都·鸭川 / 冰岛环岛',
+                            prefixIcon: Icon(Icons.place_outlined, color: colors.accentText, size: 22),
+                            suffixIcon: locValue.text.isNotEmpty
+                                ? IconButton(
+                                    icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
+                                    tooltip: '清空拍摄地点',
+                                    onPressed: () => _locationController.clear(),
+                                  )
+                                : null,
                           ),
-                          label: Text(
-                            scanner,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isSelected ? Colors.black : colors.textPrimary,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            ),
-                          ),
-                          backgroundColor: isSelected ? AppTheme.amberGold : colors.surfaceVariant,
-                          side: BorderSide(color: isSelected ? AppTheme.amberGold : colors.border),
-                          onPressed: () {
-                            setState(() {
-                              if (isSelected) {
-                                _scannerController.clear();
-                              } else {
-                                _scannerController.text = scanner;
-                              }
-                            });
-                          },
                         );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _scannerController,
-                      style: TextStyle(color: colors.textPrimary),
-                      decoration: InputDecoration(
-                        hintText: '如: Noritsu HS-1800 / Fuji Frontier SP-3000 / Epson V850',
-                        prefixIcon: const Icon(Icons.scanner_outlined, color: AppTheme.amberGold, size: 22),
-                        suffixIcon: _scannerController.text.isNotEmpty
-                            ? IconButton(
-                                icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
-                                onPressed: () => setState(() => _scannerController.clear()),
-                              )
-                            : null,
-                      ),
-                      onChanged: (_) => setState(() {}),
+                      },
                     ),
 
-                    const SizedBox(height: 18),
+                    const SizedBox(height: AppSpacing.xl),
 
-                    // 7. 冲洗店 (Film Lab)
+                    // 7. 扫描仪 (Scanner) — ValueListenableBuilder 局部更新标签与清空按钮
+                    _buildSectionHeader('扫描仪', '记录本卷胶卷扫描所使用的扫描仪型号（如 Noritsu HS-1800、SP-3000）'),
+                    const SizedBox(height: AppSpacing.sm),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _scannerController,
+                      builder: (context, scannerValue, _) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: _scannerPresets.map((scanner) {
+                                final isSelected = scannerValue.text.trim() == scanner;
+                                return ActionChip(
+                                  avatar: Icon(
+                                    Icons.scanner_outlined,
+                                    size: 13,
+                                    color: isSelected ? Colors.black : colors.accentText,
+                                  ),
+                                  label: Text(
+                                    scanner,
+                                    style: TextStyle(
+                                      fontSize: AppFontSize.badge,
+                                      color: isSelected ? Colors.black : colors.textPrimary,
+                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                    ),
+                                  ),
+                                  backgroundColor: isSelected ? AppTheme.amberGold : colors.surfaceVariant,
+                                  side: BorderSide(color: isSelected ? AppTheme.amberGold : colors.border),
+                                  onPressed: () {
+                                    if (isSelected) {
+                                      _scannerController.clear();
+                                    } else {
+                                      _scannerController.text = scanner;
+                                    }
+                                  },
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            TextFormField(
+                              controller: _scannerController,
+                              style: TextStyle(color: colors.textPrimary, fontSize: AppFontSize.body),
+                              decoration: InputDecoration(
+                                hintText: '如: Noritsu HS-1800 / Fuji Frontier SP-3000 / Epson V850',
+                                prefixIcon: Icon(Icons.scanner_outlined, color: colors.accentText, size: 22),
+                                suffixIcon: scannerValue.text.isNotEmpty
+                                    ? IconButton(
+                                        icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
+                                        tooltip: '清空扫描仪',
+                                        onPressed: () => _scannerController.clear(),
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: AppSpacing.xl),
+
+                    // 8. 冲洗店 (Film Lab) — ValueListenableBuilder 实时更新清空按钮
                     _buildSectionHeader('冲洗店', '记录本卷胶卷送洗冲印的暗房或冲洗店名称'),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _filmLabController,
-                      style: TextStyle(color: colors.textPrimary),
-                      decoration: InputDecoration(
-                        hintText: '如: 白塔暗房、凡人摄影、菲林实验室等',
-                        prefixIcon: const Icon(Icons.storefront_outlined, color: AppTheme.amberGold, size: 22),
-                        suffixIcon: _filmLabController.text.isNotEmpty
-                            ? IconButton(
-                                icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
-                                onPressed: () => setState(() => _filmLabController.clear()),
-                              )
-                            : null,
-                      ),
-                      onChanged: (_) => setState(() {}),
+                    const SizedBox(height: AppSpacing.sm),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _filmLabController,
+                      builder: (context, labValue, _) {
+                        return TextFormField(
+                          controller: _filmLabController,
+                          style: TextStyle(color: colors.textPrimary, fontSize: AppFontSize.body),
+                          decoration: InputDecoration(
+                            hintText: '如: 白塔暗房、凡人摄影、菲林实验室等',
+                            prefixIcon: Icon(Icons.storefront_outlined, color: colors.accentText, size: 22),
+                            suffixIcon: labValue.text.isNotEmpty
+                                ? IconButton(
+                                    icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
+                                    tooltip: '清空冲洗店',
+                                    onPressed: () => _filmLabController.clear(),
+                                  )
+                                : null,
+                          ),
+                        );
+                      },
                     ),
 
-                    const SizedBox(height: 18),
+                    const SizedBox(height: AppSpacing.xl),
 
-                    // 8. 备注栏 (Notes)
+                    // 9. 备注栏 (Notes)
                     _buildSectionHeader('备注栏', '点击下方标签可一键追加拍摄与冲洗参数，亦可自由编辑多行文字'),
-                    const SizedBox(height: 8),
-                    // 常用参数追加标签
+                    const SizedBox(height: AppSpacing.sm),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       children: _notesPresets.map((tag) {
                         return ActionChip(
-                          avatar: const Icon(Icons.add, size: 13, color: AppTheme.amberGold),
-                          label: Text(tag, style: const TextStyle(fontSize: 11)),
+                          avatar: Icon(Icons.add, size: 13, color: colors.accentText),
+                          label: Text(tag, style: const TextStyle(fontSize: AppFontSize.badge)),
                           backgroundColor: colors.surfaceVariant,
                           side: BorderSide(color: colors.border),
                           onPressed: () => _appendNoteTag(tag),
                         );
                       }).toList(),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     TextFormField(
                       controller: _notesController,
                       maxLines: 3,
-                      style: TextStyle(color: colors.textPrimary),
+                      style: TextStyle(color: colors.textPrimary, fontSize: AppFontSize.body),
                       decoration: const InputDecoration(
                         hintText: '记录冲洗配方、曝光补偿、配用镜头或这卷底片的特殊记忆...',
                         alignLabelWithHint: true,
                       ),
                     ),
-
-                    const SizedBox(height: 24),
-
-                    // 确认开启 / 保存修改 按钮
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton.icon(
-                        onPressed: _isSubmitting ? null : _submit,
-                        icon: _isSubmitting
-                            ? const SizedBox.shrink()
-                            : Icon(widget.roll != null ? Icons.check : Icons.camera_roll, size: 20),
-                        label: _isSubmitting
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2),
-                              )
-                            : Text(
-                                widget.roll != null ? '保存修改' : '确认开启新卷',
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                              ),
-                      ),
-                    ),
                   ],
+                ),
+              ),
+            ),
+          ),
+
+          // 固定吸底提交操作栏（修改顶部字段无需滚到底部）
+          Divider(color: colors.border, height: 1),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.md,
+                AppSpacing.xl,
+                AppSpacing.lg,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton.icon(
+                  onPressed: _isSubmitting ? null : _submit,
+                  icon: _isSubmitting
+                      ? const SizedBox.shrink()
+                      : Icon(widget.roll != null ? Icons.check : Icons.camera_roll, size: 20),
+                  label: _isSubmitting
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2),
+                        )
+                      : Text(
+                          widget.roll != null ? '保存修改' : '确认开启新卷',
+                          style: const TextStyle(
+                            fontSize: AppFontSize.section,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -854,261 +920,366 @@ class _NewRollSheetState extends State<NewRollSheet> {
       children: [
         Text(
           title,
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: colors.textPrimary),
+          style: TextStyle(
+            fontSize: AppFontSize.section,
+            fontWeight: FontWeight.bold,
+            color: colors.textPrimary,
+          ),
         ),
         const SizedBox(height: 2),
         Text(
           subtitle,
-          style: TextStyle(fontSize: 11, color: colors.textMuted),
+          style: TextStyle(fontSize: AppFontSize.badge, color: colors.textMuted),
         ),
       ],
     );
   }
 }
 
-/// 带右侧垂直字母索引的胶卷选择下拉菜单项
-class _FilmStockIndexedMenuEntry extends PopupMenuEntry<String> {
-  const _FilmStockIndexedMenuEntry({
+/// 带实时搜索过滤与 ListView.builder 懒加载的胶卷型号选择器
+class _FilmStockPickerSheet extends StatefulWidget {
+  final List<String> filmStocks;
+  final String initialQuery;
+
+  const _FilmStockPickerSheet({
     required this.filmStocks,
-    required this.onSelect,
+    required this.initialQuery,
   });
 
-  final List<String> filmStocks;
-  final ValueChanged<String> onSelect;
+  static Future<String?> show(
+    BuildContext context, {
+    required List<String> filmStocks,
+    String initialQuery = '',
+  }) {
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _FilmStockPickerSheet(
+        filmStocks: filmStocks,
+        initialQuery: initialQuery,
+      ),
+    );
+  }
 
   @override
-  double get height => 380.0;
-
-  @override
-  bool represents(String? value) => false;
-
-  @override
-  State<_FilmStockIndexedMenuEntry> createState() => _FilmStockIndexedMenuEntryState();
+  State<_FilmStockPickerSheet> createState() => _FilmStockPickerSheetState();
 }
 
-class _FilmStockIndexedMenuEntryState extends State<_FilmStockIndexedMenuEntry> {
+sealed class _StockListEntry {
+  const _StockListEntry();
+}
+
+class _StockHeaderEntry extends _StockListEntry {
+  final String letter;
+  const _StockHeaderEntry(this.letter);
+}
+
+class _StockItemEntry extends _StockListEntry {
+  final String stock;
+  const _StockItemEntry(this.stock);
+}
+
+class _FilmStockPickerSheetState extends State<_FilmStockPickerSheet> {
+  final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  final Map<String, GlobalKey> _letterKeys = {};
-  late final List<String> _letters;
-  String? _hoveredStock;
-  String? _hoveredLetter;
+
+  late List<String> _allLetters;
+  List<_StockListEntry> _entries = [];
+  Map<String, int> _letterEntryIndex = {};
+  int _matchedCount = 0;
+
+  static const double _headerHeight = 32.0;
+  static const double _itemHeight = AppLayout.minTouchTarget;
 
   @override
   void initState() {
     super.initState();
-    final Set<String> letterSet = {};
+    final letterSet = <String>{};
     for (final s in widget.filmStocks) {
-      if (s.isNotEmpty) {
-        letterSet.add(s[0].toUpperCase());
-      }
+      if (s.isNotEmpty) letterSet.add(s[0].toUpperCase());
     }
-    _letters = letterSet.toList()..sort();
-    for (final l in _letters) {
-      _letterKeys[l] = GlobalKey();
-    }
+    _allLetters = letterSet.toList()..sort();
+    _rebuildEntries('');
   }
 
   @override
   void dispose() {
+    _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
-  void _scrollToLetter(String letter) {
-    final targetContext = _letterKeys[letter]?.currentContext;
-    if (targetContext != null) {
-      Scrollable.ensureVisible(
-        targetContext,
-        alignment: 0.0,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-      );
+  void _rebuildEntries(String rawQuery) {
+    final query = rawQuery.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? widget.filmStocks
+        : widget.filmStocks
+            .where((s) => s.toLowerCase().contains(query))
+            .toList();
+
+    final entries = <_StockListEntry>[];
+    final letterIndex = <String, int>{};
+    String currentLetter = '';
+    for (final stock in filtered) {
+      final letter = stock[0].toUpperCase();
+      if (letter != currentLetter) {
+        currentLetter = letter;
+        letterIndex[letter] = entries.length;
+        entries.add(_StockHeaderEntry(letter));
+      }
+      entries.add(_StockItemEntry(stock));
     }
+
+    _entries = entries;
+    _letterEntryIndex = letterIndex;
+    _matchedCount = filtered.length;
   }
 
-  void _handleIndexDrag(double localY, double topOffset, double itemHeight) {
-    if (_letters.isEmpty || itemHeight <= 0) return;
-    final relativeY = localY - topOffset;
-    final index = (relativeY / itemHeight).floor().clamp(0, _letters.length - 1);
-    final letter = _letters[index];
-    if (_hoveredLetter != letter) {
-      setState(() => _hoveredLetter = letter);
-      _scrollToLetter(letter);
+  void _jumpToLetter(String letter) {
+    final targetIdx = _letterEntryIndex[letter];
+    if (targetIdx == null || !_scrollController.hasClients) return;
+
+    double offset = 0.0;
+    for (int i = 0; i < targetIdx; i++) {
+      offset += _entries[i] is _StockHeaderEntry ? _headerHeight : _itemHeight;
     }
+    final clamped = offset.clamp(0.0, _scrollController.position.maxScrollExtent);
+    _scrollController.animateTo(
+      clamped,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.of(context);
-    final List<Widget> listChildren = [];
-    String currentLetter = '';
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final showIndexBar = _searchController.text.trim().isEmpty && _allLetters.isNotEmpty;
 
-    for (final stock in widget.filmStocks) {
-      final letter = stock[0].toUpperCase();
-      if (letter != currentLetter) {
-        currentLetter = letter;
-        if (listChildren.isNotEmpty) {
-          listChildren.add(
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Divider(height: 8, thickness: 0.5, color: colors.border),
+    return Container(
+      height: MediaQuery.sizeOf(context).height * 0.78,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+        border: Border(top: BorderSide(color: colors.border, width: 1.5)),
+      ),
+      child: Column(
+        children: [
+          // 顶部拖拽条与标题
+          Container(
+            margin: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm),
+            width: 42,
+            height: 4,
+            decoration: BoxDecoration(
+              color: colors.textMuted.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(2),
             ),
-          );
-        }
-        listChildren.add(
+          ),
           Padding(
-            key: _letterKeys[letter],
-            padding: const EdgeInsets.only(left: 10, top: 6, bottom: 4),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.xs),
             child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppTheme.amberGold.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
+                Icon(Icons.manage_search_rounded, color: colors.accentText, size: 22),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
                   child: Text(
-                    letter,
-                    style: const TextStyle(
-                      color: AppTheme.amberGold,
-                      fontSize: 11,
+                    '选择胶卷型号（共 $_matchedCount 款）',
+                    style: TextStyle(
+                      fontSize: AppFontSize.title,
                       fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
                     ),
                   ),
+                ),
+                IconButton(
+                  icon: Icon(Icons.close, color: colors.textMuted),
+                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
           ),
-        );
-      }
 
-      final isHovered = _hoveredStock == stock;
-      listChildren.add(
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hoveredStock = stock),
-          onExit: (_) {
-            if (_hoveredStock == stock) {
-              setState(() => _hoveredStock = null);
-            }
-          },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              Navigator.of(context).pop();
-              widget.onSelect(stock);
-            },
-            child: Container(
-              height: 34,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              alignment: Alignment.centerLeft,
-              decoration: BoxDecoration(
-                color: isHovered ? AppTheme.amberGold.withOpacity(0.12) : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                stock,
-                style: TextStyle(
-                  color: isHovered ? AppTheme.amberGold : colors.textPrimary,
-                  fontSize: 13,
-                  fontWeight: isHovered ? FontWeight.w500 : FontWeight.normal,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+          // 顶部实时搜索框
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.sm,
+              AppSpacing.xl,
+              AppSpacing.md,
+            ),
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _searchController,
+              builder: (context, val, _) {
+                return TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  style: TextStyle(color: colors.textPrimary, fontSize: AppFontSize.body),
+                  onChanged: (text) {
+                    setState(() {
+                      _rebuildEntries(text);
+                    });
+                    if (_scrollController.hasClients) {
+                      _scrollController.jumpTo(0);
+                    }
+                  },
+                  decoration: InputDecoration(
+                    hintText: '搜索品牌、型号或电影卷代号（如 Portra、5207、HP5）...',
+                    prefixIcon: Icon(Icons.search_rounded, color: colors.accentText, size: 20),
+                    suffixIcon: val.text.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(Icons.clear_rounded, size: 18, color: colors.textMuted),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _rebuildEntries(''));
+                            },
+                          )
+                        : null,
+                  ),
+                );
+              },
             ),
           ),
-        ),
-      );
-    }
 
-    return SizedBox(
-      height: 380,
-      width: 298,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 左侧：可滚动的胶卷型号列表 (彻底移除右侧原生滚动条)
+          Divider(height: 1, color: colors.border),
+
+          // 主体：ListView.builder 懒加载列表 + 32dp 宽字母快速跳转条
           Expanded(
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-              child: SingleChildScrollView(
-                controller: _scrollController,
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: listChildren,
-                ),
-              ),
-            ),
-          ),
-
-          // 细分隔线
-          Container(
-            width: 1,
-            color: colors.border.withOpacity(0.35),
-            margin: const EdgeInsets.symmetric(vertical: 8),
-          ),
-
-          // 右侧：紧凑垂直居中的字母索引栏 (无重叠滑动条，宽度缩窄，字母紧凑居中)
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final totalHeight = constraints.maxHeight;
-              const double itemHeight = 18.0;
-              final double columnHeight = _letters.length * itemHeight;
-              final double topOffset = (totalHeight - columnHeight) / 2;
-
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onVerticalDragDown: (d) => _handleIndexDrag(d.localPosition.dy, topOffset, itemHeight),
-                onVerticalDragUpdate: (d) => _handleIndexDrag(d.localPosition.dy, topOffset, itemHeight),
-                onVerticalDragEnd: (_) => setState(() => _hoveredLetter = null),
-                child: Container(
-                  width: 18,
-                  color: Colors.transparent,
-                  alignment: Alignment.center,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: _letters.map((letter) {
-                      final isHovered = _hoveredLetter == letter;
-                      return MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        onEnter: (_) => setState(() => _hoveredLetter = letter),
-                        onExit: (_) {
-                          if (_hoveredLetter == letter) {
-                            setState(() => _hoveredLetter = null);
-                          }
-                        },
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _scrollToLetter(letter),
-                          child: Container(
-                            width: 15,
-                            height: 15,
-                            margin: const EdgeInsets.symmetric(vertical: 1.5),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: isHovered ? AppTheme.amberGold.withOpacity(0.25) : Colors.transparent,
-                              shape: BoxShape.circle,
+            child: _entries.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xxl),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.search_off_rounded, size: 36, color: colors.textMuted),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            '未找到匹配的预设胶卷，可直接返回输入框自定义型号',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: colors.textSecondary, fontSize: AppFontSize.body),
+                          ),
+                          if (_searchController.text.trim().isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.md),
+                            ElevatedButton(
+                              onPressed: () =>
+                                  Navigator.of(context).pop(_searchController.text.trim()),
+                              child: Text('直接使用「${_searchController.text.trim()}」'),
                             ),
-                            child: Text(
-                              letter,
-                              style: TextStyle(
-                                color: isHovered ? AppTheme.amberGold : colors.textMuted,
-                                fontSize: 9.0,
-                                fontWeight: FontWeight.bold,
-                                height: 1.0,
+                          ],
+                        ],
+                      ),
+                    ),
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        child: ListView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                            vertical: AppSpacing.sm,
+                          ),
+                          itemCount: _entries.length,
+                          itemBuilder: (context, index) {
+                            final entry = _entries[index];
+                            if (entry is _StockHeaderEntry) {
+                              return SizedBox(
+                                height: _headerHeight,
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.sm,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.amberGold.withValues(alpha: 0.15),
+                                      borderRadius: AppRadius.smAll,
+                                    ),
+                                    child: Text(
+                                      entry.letter,
+                                      style: TextStyle(
+                                        color: colors.accentText,
+                                        fontSize: AppFontSize.badge,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+
+                            final stock = (entry as _StockItemEntry).stock;
+                            final isCurrent = stock.toLowerCase() ==
+                                widget.initialQuery.toLowerCase();
+                            return SizedBox(
+                              height: _itemHeight,
+                              child: InkWell(
+                                borderRadius: AppRadius.mdAll,
+                                onTap: () => Navigator.of(context).pop(stock),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          stock,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: isCurrent
+                                                ? colors.accentText
+                                                : colors.textPrimary,
+                                            fontSize: AppFontSize.body,
+                                            fontWeight: isCurrent
+                                                ? FontWeight.bold
+                                                : FontWeight.normal,
+                                          ),
+                                        ),
+                                      ),
+                                      if (isCurrent)
+                                        Icon(Icons.check_rounded, size: 18, color: colors.accentText),
+                                    ],
+                                  ),
+                                ),
                               ),
-                            ),
+                            );
+                          },
+                        ),
+                      ),
+                      if (showIndexBar) ...[
+                        VerticalDivider(width: 1, color: colors.border),
+                        SizedBox(
+                          width: 32,
+                          child: ListView(
+                            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                            children: _allLetters.map((letter) {
+                              return InkWell(
+                                onTap: () => _jumpToLetter(letter),
+                                borderRadius: AppRadius.smAll,
+                                child: SizedBox(
+                                  height: 26,
+                                  child: Center(
+                                    child: Text(
+                                      letter,
+                                      style: TextStyle(
+                                        fontSize: AppFontSize.badge,
+                                        fontWeight: FontWeight.bold,
+                                        color: colors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
                           ),
                         ),
-                      );
-                    }).toList(),
+                      ],
+                    ],
                   ),
-                ),
-              );
-            },
           ),
         ],
       ),

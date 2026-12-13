@@ -1,0 +1,162 @@
+name: FilmVault CI & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # 1. 每次 push / PR / 发版前必跑的自动化质检（静态检查 + 单元测试 + Widget 测试）
+  test:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis
+        run: flutter analyze
+
+      - name: Run test suite
+        run: flutter test
+
+  # 2. 打 v* 标签或手动触发时，自动编译 Android APK
+  build-android:
+    name: Build Android APK
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Android Release APK
+        run: flutter build apk --release
+
+      - name: Rename Android APK artifact
+        run: cp build/app/outputs/flutter-apk/app-release.apk FilmVault-Android.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FilmVault-Android
+          path: FilmVault-Android.apk
+
+  # 3. 打 v* 标签或手动触发时，自动编译 Windows 便携压缩包
+  build-windows:
+    name: Build Windows ZIP
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows Release
+        run: flutter build windows --release
+
+      - name: Package Windows Release ZIP
+        shell: pwsh
+        run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath FilmVault-Windows.zip -Force
+
+      - name: Upload Windows ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FilmVault-Windows
+          path: FilmVault-Windows.zip
+
+  # 4. 打 v* 标签或手动触发时，自动编译 macOS DMG 安装镜像
+  build-macos:
+    name: Build macOS DMG
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build macOS Release
+        run: flutter build macos --release
+
+      - name: Package macOS DMG
+        run: |
+          rm -rf build/dmg_temp FilmVault-macOS.dmg
+          mkdir -p build/dmg_temp
+          cp -R build/macos/Build/Products/Release/film_vault.app build/dmg_temp/FilmVault.app
+          ln -s /Applications build/dmg_temp/Applications
+          hdiutil create -volname "FilmVault" -srcfolder build/dmg_temp -ov -format UDZO FilmVault-macOS.dmg
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FilmVault-macOS
+          path: FilmVault-macOS.dmg
+
+  # 5. 仅在推送 v* 版本标签时，自动聚合三端安装包并创建 GitHub Release 页面
+  release:
+    name: Publish GitHub Release
+    needs: [build-android, build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*

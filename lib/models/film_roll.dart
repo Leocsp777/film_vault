@@ -27,6 +27,7 @@ class FilmRoll {
   final String formatId;       // 画幅标识 (如 135_full, 120_6x6)
   final DateTime startDate;    // 开始拍摄时间
   final String endLocation;    // 结束拍摄地点
+  final String? cameraId;      // 关联的用户相机 ID（外键，改名不失联）
   final String cameraModel;    // 所用相机型号 (如 Leica M6)
   final String scanner;        // 扫描仪型号 (如 Noritsu HS-1800, Fuji Frontier SP-3000)
   final String filmLab;        // 冲洗店 (如 白塔暗房、凡人摄影)
@@ -43,6 +44,7 @@ class FilmRoll {
     required this.formatId,
     required this.startDate,
     required this.endLocation,
+    this.cameraId,
     required this.cameraModel,
     this.scanner = '',
     this.filmLab = '',
@@ -65,6 +67,7 @@ class FilmRoll {
       'formatId': formatId,
       'startDate': startDate.toIso8601String(),
       'endLocation': endLocation,
+      'cameraId': cameraId,
       'cameraModel': cameraModel,
       'scanner': scanner,
       'filmLab': filmLab,
@@ -96,6 +99,7 @@ class FilmRoll {
       formatId: rawFormatId,
       startDate: DateTime.parse(json['startDate'] as String),
       endLocation: json['endLocation'] as String? ?? '',
+      cameraId: json['cameraId'] as String?,
       cameraModel: json['cameraModel'] as String? ?? '',
       scanner: json['scanner'] as String? ?? '',
       filmLab: json['filmLab'] as String? ?? '',
@@ -117,12 +121,15 @@ class FilmRoll {
     String? formatId,
     DateTime? startDate,
     String? endLocation,
+    String? cameraId,
+    bool clearCameraId = false,
     String? cameraModel,
     String? scanner,
     String? filmLab,
     String? notes,
     RollStatus? status,
     String? coverPhotoPath,
+    bool clearCoverPhotoPath = false,
     DateTime? createdAt,
     DateTime? updatedAt,
     List<FilmPhoto>? photos,
@@ -133,12 +140,13 @@ class FilmRoll {
       formatId: formatId ?? this.formatId,
       startDate: startDate ?? this.startDate,
       endLocation: endLocation ?? this.endLocation,
+      cameraId: clearCameraId ? null : (cameraId ?? this.cameraId),
       cameraModel: cameraModel ?? this.cameraModel,
       scanner: scanner ?? this.scanner,
       filmLab: filmLab ?? this.filmLab,
       notes: notes ?? this.notes,
       status: status ?? this.status,
-      coverPhotoPath: coverPhotoPath ?? this.coverPhotoPath,
+      coverPhotoPath: clearCoverPhotoPath ? null : (coverPhotoPath ?? this.coverPhotoPath),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       photos: photos ?? this.photos,

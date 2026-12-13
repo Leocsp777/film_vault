@@ -11,6 +11,7 @@ class FilmCard extends StatelessWidget {
   final VoidCallback onImportPressed;
   final VoidCallback onDeletePressed;
   final VoidCallback? onEditPressed;
+  final ValueChanged<RollStatus>? onStatusChanged;
 
   const FilmCard({
     super.key,
@@ -19,32 +20,67 @@ class FilmCard extends StatelessWidget {
     required this.onImportPressed,
     required this.onDeletePressed,
     this.onEditPressed,
+    this.onStatusChanged,
   });
+
+  Color _statusTextColor(AppColors colors, RollStatus status) {
+    switch (status) {
+      case RollStatus.shooting:
+        return colors.accentText;
+      case RollStatus.developed:
+        return colors.portableGreenText;
+      case RollStatus.archived:
+        return colors.textSecondary;
+    }
+  }
+
+  Color _statusBgColor(AppColors colors, RollStatus status) {
+    switch (status) {
+      case RollStatus.shooting:
+        return AppTheme.amberGold.withValues(alpha: colors.isDark ? 0.14 : 0.12);
+      case RollStatus.developed:
+        return colors.portableGreenText.withValues(alpha: colors.isDark ? 0.15 : 0.12);
+      case RollStatus.archived:
+        return colors.surfaceVariant;
+    }
+  }
+
+  IconData _statusIcon(RollStatus status) {
+    switch (status) {
+      case RollStatus.shooting:
+        return Icons.radio_button_checked_rounded;
+      case RollStatus.developed:
+        return Icons.check_circle_outline_rounded;
+      case RollStatus.archived:
+        return Icons.inventory_2_outlined;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.of(context);
     final brandColor = AppTheme.getBrandColorForStock(roll.filmStock);
+    final brandTextColor = colors.brandTextColorForStock(roll.filmStock);
     final dateStr = DateFormat('yyyy-MM-dd').format(roll.startDate);
     final hasCover = roll.coverPhotoPath != null && roll.coverPhotoPath!.isNotEmpty;
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: AppRadius.xlAll,
       child: Container(
         decoration: BoxDecoration(
           color: colors.surface,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: AppRadius.xlAll,
           boxShadow: [
             BoxShadow(
-              color: colors.isDark ? Colors.black.withOpacity(0.35) : Colors.black.withOpacity(0.06),
+              color: colors.isDark ? Colors.black.withValues(alpha: 0.35) : Colors.black.withValues(alpha: 0.06),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
           ],
         ),
         foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: AppRadius.xlAll,
           border: Border.all(color: colors.border, width: 1.0),
         ),
         clipBehavior: Clip.antiAlias,
@@ -53,7 +89,12 @@ class FilmCard extends StatelessWidget {
             final isBounded = constraints.hasBoundedHeight;
 
             final Widget content = Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.md,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: isBounded ? MainAxisSize.max : MainAxisSize.min,
@@ -69,7 +110,7 @@ class FilmCard extends StatelessWidget {
                             Text(
                               roll.filmStock,
                               style: TextStyle(
-                                fontSize: 17,
+                                fontSize: AppFontSize.title,
                                 fontWeight: FontWeight.bold,
                                 color: colors.textPrimary,
                                 letterSpacing: 0.3,
@@ -77,32 +118,64 @@ class FilmCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: AppSpacing.xs),
                             Row(
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: brandColor.withOpacity(0.15),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: brandColor.withOpacity(0.4)),
+                                    color: brandTextColor.withValues(alpha: 0.12),
+                                    borderRadius: AppRadius.smAll,
+                                    border: Border.all(color: brandTextColor.withValues(alpha: 0.4)),
                                   ),
                                   child: Text(
                                     roll.format.displayName,
                                     style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: AppFontSize.badge,
                                       fontWeight: FontWeight.bold,
-                                      color: brandColor,
+                                      color: brandTextColor,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: AppSpacing.xs + 2),
+                                // 独立胶卷状态徽章（拍摄中 / 已冲洗 / 已归档）
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: _statusBgColor(colors, roll.status),
+                                    borderRadius: AppRadius.smAll,
+                                    border: Border.all(
+                                      color: _statusTextColor(colors, roll.status)
+                                          .withValues(alpha: 0.35),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _statusIcon(roll.status),
+                                        size: 11,
+                                        color: _statusTextColor(colors, roll.status),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        roll.status.label,
+                                        style: TextStyle(
+                                          fontSize: AppFontSize.badge,
+                                          fontWeight: FontWeight.w600,
+                                          color: _statusTextColor(colors, roll.status),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
                                 if (roll.cameraModel.isNotEmpty)
                                   Flexible(
                                     child: Text(
                                       '📷 ${roll.cameraModel}',
                                       style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: AppFontSize.caption,
                                         color: colors.textSecondary,
                                       ),
                                       maxLines: 1,
@@ -123,7 +196,7 @@ class FilmCard extends StatelessWidget {
                           icon: Icon(Icons.more_vert, size: 20, color: colors.textMuted),
                           color: colors.surfaceVariant,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: AppRadius.mdAll,
                             side: BorderSide(color: colors.border),
                           ),
                           onSelected: (val) {
@@ -131,6 +204,12 @@ class FilmCard extends StatelessWidget {
                               onEditPressed?.call();
                             } else if (val == 'delete') {
                               onDeletePressed();
+                            } else if (val == 'status_shooting') {
+                              onStatusChanged?.call(RollStatus.shooting);
+                            } else if (val == 'status_developed') {
+                              onStatusChanged?.call(RollStatus.developed);
+                            } else if (val == 'status_archived') {
+                              onStatusChanged?.call(RollStatus.archived);
                             }
                           },
                           itemBuilder: (context) => [
@@ -139,19 +218,60 @@ class FilmCard extends StatelessWidget {
                                 value: 'edit',
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.edit_outlined, size: 18, color: AppTheme.amberGold),
-                                    const SizedBox(width: 8),
-                                    Text('编辑该卷', style: TextStyle(color: colors.textPrimary, fontSize: 13)),
+                                    Icon(Icons.edit_outlined, size: 18, color: colors.accentText),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Text(
+                                      '编辑该卷',
+                                      style: TextStyle(color: colors.textPrimary, fontSize: AppFontSize.body),
+                                    ),
                                   ],
                                 ),
                               ),
+                            if (onStatusChanged != null) ...[
+                              const PopupMenuDivider(height: 6),
+                              for (final status in RollStatus.values)
+                                PopupMenuItem<String>(
+                                  value: 'status_${status.name}',
+                                  enabled: roll.status != status,
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        roll.status == status
+                                            ? Icons.check_rounded
+                                            : _statusIcon(status),
+                                        size: 17,
+                                        color: _statusTextColor(colors, status),
+                                      ),
+                                      const SizedBox(width: AppSpacing.sm),
+                                      Text(
+                                        roll.status == status
+                                            ? '当前：${status.label}'
+                                            : '标记为${status.label}',
+                                        style: TextStyle(
+                                          color: roll.status == status
+                                              ? _statusTextColor(colors, status)
+                                              : colors.textPrimary,
+                                          fontWeight: roll.status == status
+                                              ? FontWeight.bold
+                                              : FontWeight.normal,
+                                          fontSize: AppFontSize.body,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              const PopupMenuDivider(height: 6),
+                            ],
                             const PopupMenuItem(
                               value: 'delete',
                               child: Row(
                                 children: [
                                   Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
-                                  SizedBox(width: 8),
-                                  Text('删除该卷', style: TextStyle(color: Colors.redAccent, fontSize: 13)),
+                                  SizedBox(width: AppSpacing.sm),
+                                  Text(
+                                    '删除该卷',
+                                    style: TextStyle(color: Colors.redAccent, fontSize: AppFontSize.body),
+                                  ),
                                 ],
                               ),
                             ),
@@ -161,12 +281,12 @@ class FilmCard extends StatelessWidget {
                     ],
                   ),
 
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.md),
 
                   // 照片封面与底片预览（如果已有照片） vs 未导入底片状态
                   if (hasCover)
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppRadius.lgAll,
                       child: Stack(
                         alignment: Alignment.bottomRight,
                         children: [
@@ -183,20 +303,20 @@ class FilmCard extends StatelessWidget {
                                 0,
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
                             margin: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.75),
-                              borderRadius: BorderRadius.circular(6),
+                              color: Colors.black.withValues(alpha: 0.75),
+                              borderRadius: AppRadius.smAll,
                               border: Border.all(
-                                color: AppTheme.amberGold.withOpacity(0.4),
+                                color: AppTheme.amberGold.withValues(alpha: 0.4),
                                 width: 0.5,
                               ),
                             ),
                             child: Text(
                               '${roll.photoCount} 张底片',
                               style: const TextStyle(
-                                fontSize: 10,
+                                fontSize: AppFontSize.badge,
                                 fontWeight: FontWeight.bold,
                                 color: AppTheme.amberGold,
                               ),
@@ -207,12 +327,12 @@ class FilmCard extends StatelessWidget {
                     )
                   else
                     Container(
-                      height: 95,
+                      height: 98,
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: colors.isDark ? colors.bg.withOpacity(0.55) : colors.surfaceVariant.withOpacity(0.6),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: colors.border.withOpacity(0.6)),
+                        color: colors.isDark ? colors.bg.withValues(alpha: 0.55) : colors.surfaceVariant.withValues(alpha: 0.6),
+                        borderRadius: AppRadius.lgAll,
+                        border: Border.all(color: colors.border.withValues(alpha: 0.6)),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -220,13 +340,13 @@ class FilmCard extends StatelessWidget {
                           Icon(
                             Icons.photo_library_outlined,
                             size: 22,
-                            color: brandColor.withOpacity(0.7),
+                            color: brandTextColor.withValues(alpha: 0.8),
                           ),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: AppSpacing.xs),
                           Text(
                             '暂未导入照片底片',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: AppFontSize.caption,
                               color: colors.textSecondary,
                               fontWeight: FontWeight.w500,
                             ),
@@ -235,33 +355,33 @@ class FilmCard extends StatelessWidget {
                           Text(
                             '点击下方按钮添加底片扫描件',
                             style: TextStyle(
-                              fontSize: 10,
-                              color: colors.textMuted.withOpacity(0.7),
+                              fontSize: AppFontSize.badge,
+                              color: colors.textMuted,
                             ),
                           ),
                         ],
                       ),
                     ),
 
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.md),
 
                   // 时间与地点信息
                   Row(
                     children: [
                       Icon(Icons.calendar_today_outlined, size: 12, color: colors.textMuted),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xs),
                       Text(
                         dateStr,
-                        style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                        style: TextStyle(fontSize: AppFontSize.badge, color: colors.textSecondary),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
                       if (roll.endLocation.isNotEmpty) ...[
                         Icon(Icons.place_outlined, size: 12, color: colors.textMuted),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
                             roll.endLocation,
-                            style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                            style: TextStyle(fontSize: AppFontSize.badge, color: colors.textSecondary),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -271,11 +391,11 @@ class FilmCard extends StatelessWidget {
                   ),
 
                   if (roll.notes.isNotEmpty) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       roll.notes,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: AppFontSize.badge,
                         color: colors.textMuted,
                         fontStyle: FontStyle.italic,
                       ),
@@ -285,29 +405,30 @@ class FilmCard extends StatelessWidget {
                   ],
 
                   if (isBounded) const Spacer(),
-                  if (!isBounded) const SizedBox(height: 10),
+                  if (!isBounded) const SizedBox(height: AppSpacing.md),
 
-                  // 核心操作：导入照片按钮
+                  // 核心操作：导入照片按钮（满足移动端 >= 44dp 触控高度）
                   SizedBox(
                     width: double.infinity,
-                    height: 36,
+                    height: AppLayout.minTouchTarget,
                     child: OutlinedButton.icon(
                       onPressed: onImportPressed,
-                      icon: const Icon(Icons.add_photo_alternate_outlined, size: 16, color: AppTheme.amberGold),
-                      label: const Text(
+                      icon: Icon(Icons.add_photo_alternate_outlined, size: 17, color: colors.accentText),
+                      label: Text(
                         '导入照片',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppFontSize.body,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.amberGold,
+                          color: colors.accentText,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppTheme.amberGold, width: 1.0),
-                        backgroundColor: AppTheme.amberGold.withOpacity(colors.isDark ? 0.08 : 0.12),
+                        minimumSize: const Size(double.infinity, AppLayout.minTouchTarget),
+                        side: BorderSide(color: colors.accentText, width: 1.0),
+                        backgroundColor: AppTheme.amberGold.withValues(alpha: colors.isDark ? 0.08 : 0.10),
                         padding: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: AppRadius.mdAll,
                         ),
                       ),
                     ),

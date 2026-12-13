@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/film_roll.dart';
 import '../models/user_camera.dart';
-import '../providers/film_vault_provider.dart';
+import '../providers/vault_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/add_camera_dialog.dart';
 import '../widgets/film_card.dart';
@@ -30,7 +30,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   // 0: 所有底片, 1: 拍摄胶卷
   int _selectedTab = 0;
 
-  void _confirmDeleteCamera(BuildContext context, FilmVaultProvider provider, UserCamera camera) {
+  void _confirmDeleteCamera(BuildContext context, VaultProvider provider, UserCamera camera) {
     final colors = AppTheme.of(context);
     showDialog(
       context: context,
@@ -48,10 +48,23 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () {
+            onPressed: () async {
               Navigator.of(ctx).pop();
-              provider.deleteCamera(camera.id);
-              Navigator.of(context).pop();
+              try {
+                await provider.deleteCamera(camera.id);
+                if (context.mounted) {
+                  Navigator.of(context).pop();
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: Colors.redAccent,
+                      content: Text('删除相机失败: $e'),
+                    ),
+                  );
+                }
+              }
             },
             child: const Text('确认删除', style: TextStyle(color: Colors.white)),
           ),
@@ -115,7 +128,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   Widget build(BuildContext context) {
     final colors = AppTheme.of(context);
 
-    return Consumer<FilmVaultProvider>(
+    return Consumer<VaultProvider>(
       builder: (context, provider, child) {
         // 获取最新相机数据（支持编辑后同步）
         final currentCamera = provider.cameras.firstWhere(
@@ -123,8 +136,16 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
           orElse: () => widget.camera,
         );
 
-        final rolls = provider.getRollsByCamera(currentCamera.name, fullName: currentCamera.fullName);
-        final photoItems = provider.getPhotosByCamera(currentCamera.name, fullName: currentCamera.fullName);
+        final rolls = provider.getRollsByCamera(
+          currentCamera.name,
+          fullName: currentCamera.fullName,
+          cameraId: currentCamera.id,
+        );
+        final photoItems = provider.getPhotosByCamera(
+          currentCamera.name,
+          fullName: currentCamera.fullName,
+          cameraId: currentCamera.id,
+        );
 
         return Scaffold(
           backgroundColor: colors.bg,
@@ -156,7 +177,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                     borderRadius: BorderRadius.circular(22),
                     boxShadow: [
                       BoxShadow(
-                        color: colors.isDark ? Colors.black.withOpacity(0.3) : Colors.black.withOpacity(0.06),
+                        color: colors.isDark ? Colors.black.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.06),
                         blurRadius: 10,
                         offset: const Offset(0, 4),
                       ),
@@ -184,9 +205,9 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                                   width: 56,
                                   height: 56,
                                   decoration: BoxDecoration(
-                                    color: AppTheme.amberGold.withOpacity(0.15),
+                                    color: AppTheme.amberGold.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: AppTheme.amberGold.withOpacity(0.3)),
+                                    border: Border.all(color: AppTheme.amberGold.withValues(alpha: 0.3)),
                                   ),
                                   child: const Icon(
                                     Icons.camera_alt,
@@ -213,14 +234,14 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                           decoration: BoxDecoration(
-                                            color: AppTheme.amberGold.withOpacity(0.15),
+                                            color: AppTheme.amberGold.withValues(alpha: 0.14),
                                             borderRadius: BorderRadius.circular(4),
-                                            border: Border.all(color: AppTheme.amberGold.withOpacity(0.3)),
+                                            border: Border.all(color: colors.accentText.withValues(alpha: 0.35)),
                                           ),
                                           child: Text(
                                             currentCamera.format!,
-                                            style: const TextStyle(
-                                              color: AppTheme.amberGold,
+                                            style: TextStyle(
+                                              color: colors.accentText,
                                               fontSize: 11,
                                               fontWeight: FontWeight.bold,
                                             ),
@@ -314,7 +335,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                   borderRadius: BorderRadius.circular(9),
                   boxShadow: [
                     BoxShadow(
-                      color: AppTheme.amberGold.withOpacity(0.35),
+                      color: AppTheme.amberGold.withValues(alpha: 0.35),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -354,7 +375,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: _selectedTab == 0
-                                ? Colors.black.withOpacity(0.18)
+                                ? Colors.black.withValues(alpha: 0.18)
                                 : colors.surfaceVariant,
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -399,7 +420,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: _selectedTab == 1
-                                ? Colors.black.withOpacity(0.18)
+                                ? Colors.black.withValues(alpha: 0.18)
                                 : colors.surfaceVariant,
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -503,13 +524,13 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                       ),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppTheme.amberGold),
+                        side: BorderSide(color: colors.accentText),
                       ),
                       onPressed: () {
                         NewRollSheet.show(context, initialCameraModel: camera.name);
                       },
-                      icon: const Icon(Icons.camera_roll, size: 16, color: AppTheme.amberGold),
-                      label: const Text('为此机开启新卷', style: TextStyle(color: AppTheme.amberGold)),
+                      icon: Icon(Icons.camera_roll, size: 16, color: colors.accentText),
+                      label: Text('为此机开启新卷', style: TextStyle(color: colors.accentText)),
                     ),
                   ],
                 ),
@@ -582,7 +603,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.65),
+                            color: Colors.black.withValues(alpha: 0.65),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -610,7 +631,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                               begin: Alignment.bottomCenter,
                               end: Alignment.topCenter,
                               colors: [
-                                Colors.black.withOpacity(0.8),
+                                Colors.black.withValues(alpha: 0.8),
                                 Colors.transparent,
                               ],
                             ),
@@ -662,7 +683,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   /// 构筑胶卷列表展示 (或空状态)
   List<Widget> _buildRollsSection(
     BuildContext context,
-    FilmVaultProvider provider,
+    VaultProvider provider,
     List<FilmRoll> rolls,
     UserCamera camera,
   ) {
@@ -716,19 +737,20 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
       ];
     }
 
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isWide = screenWidth > 600;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWide = screenWidth >= AppLayout.wideBreakpoint;
+    final gridExtent = AppLayout.cardGridMainAxisExtent(context);
 
     return [
       SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         sliver: isWide
             ? SliverGrid(
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 380,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  mainAxisExtent: 325,
+                  crossAxisSpacing: AppSpacing.lg,
+                  mainAxisSpacing: AppSpacing.lg,
+                  mainAxisExtent: gridExtent,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
@@ -747,6 +769,9 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                       },
                       onEditPressed: () {
                         NewRollSheet.show(context, roll: roll);
+                      },
+                      onStatusChanged: (nextStatus) {
+                        _changeRollStatus(context, provider, roll, nextStatus);
                       },
                       onDeletePressed: () {
                         _confirmDeleteRoll(context, provider, roll);
@@ -777,6 +802,9 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                         onEditPressed: () {
                           NewRollSheet.show(context, roll: roll);
                         },
+                        onStatusChanged: (nextStatus) {
+                          _changeRollStatus(context, provider, roll, nextStatus);
+                        },
                         onDeletePressed: () {
                           _confirmDeleteRoll(context, provider, roll);
                         },
@@ -793,7 +821,41 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
     ];
   }
 
-  void _confirmDeleteRoll(BuildContext context, FilmVaultProvider provider, FilmRoll roll) {
+  Future<void> _changeRollStatus(
+    BuildContext context,
+    VaultProvider provider,
+    FilmRoll roll,
+    RollStatus nextStatus,
+  ) async {
+    if (roll.status == nextStatus) return;
+    try {
+      await provider.updateRoll(roll.copyWith(status: nextStatus));
+      if (context.mounted) {
+        final colors = AppTheme.of(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: colors.surfaceVariant,
+            duration: const Duration(seconds: 2),
+            content: Text(
+              '已将【${roll.filmStock}】标记为${nextStatus.label}',
+              style: TextStyle(color: colors.textPrimary),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.redAccent,
+            content: Text('更新胶卷状态失败: $e'),
+          ),
+        );
+      }
+    }
+  }
+
+  void _confirmDeleteRoll(BuildContext context, VaultProvider provider, FilmRoll roll) {
     final colors = AppTheme.of(context);
     showDialog(
       context: context,
@@ -811,9 +873,20 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () {
+            onPressed: () async {
               Navigator.of(ctx).pop();
-              provider.deleteRoll(roll.id);
+              try {
+                await provider.deleteRoll(roll.id);
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: Colors.redAccent,
+                      content: Text('删除胶卷失败: $e'),
+                    ),
+                  );
+                }
+              }
             },
             child: const Text('确认删除', style: TextStyle(color: Colors.white)),
           ),

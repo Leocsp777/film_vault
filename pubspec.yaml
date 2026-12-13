@@ -1,7 +1,7 @@
 name: film_vault
 description: A vintage film camera photo and roll management application for macOS, Windows, iOS, Android, and HarmonyOS.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -19,6 +19,7 @@ dependencies:
   image_picker: ^1.1.0
   path_provider: ^2.1.2
   path: ^1.9.0
+  archive: ^3.6.1
   cupertino_icons: ^1.0.6
   shared_preferences: ^2.2.3
 

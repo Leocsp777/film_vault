@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/film_photo.dart';
 import '../models/film_roll.dart';
-import '../providers/film_vault_provider.dart';
+import '../providers/vault_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/film_image.dart';
 import '../widgets/film_sprocket_bar.dart';
@@ -21,7 +21,7 @@ class RollDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<FilmVaultProvider>(
+    return Consumer<VaultProvider>(
       builder: (context, provider, child) {
         final roll = provider.getRollById(rollId);
         if (roll == null) {
@@ -33,6 +33,7 @@ class RollDetailScreen extends StatelessWidget {
 
         final colors = AppTheme.of(context);
         final brandColor = AppTheme.getBrandColorForStock(roll.filmStock);
+        final brandTextColor = colors.brandTextColorForStock(roll.filmStock);
         final dateStr = DateFormat('yyyy年MM月dd日').format(roll.startDate);
         final photos = List<FilmPhoto>.from(roll.photos)
           ..sort((a, b) => a.frameNumber.compareTo(b.frameNumber));
@@ -55,13 +56,13 @@ class RollDetailScreen extends StatelessWidget {
               // 胶卷头部档案卡
               SliverToBoxAdapter(
                 child: Container(
-                  margin: const EdgeInsets.all(16),
+                  margin: const EdgeInsets.all(AppSpacing.lg),
                   decoration: BoxDecoration(
                     color: colors.surface,
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: AppRadius.xlAll,
                   ),
                   foregroundDecoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: AppRadius.xlAll,
                     border: Border.all(color: colors.border, width: 1.0),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -71,63 +72,68 @@ class RollDetailScreen extends StatelessWidget {
                       Container(height: 5, color: brandColor),
                       const FilmSprocketBar(holeCount: 16, height: 12),
                       Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(AppSpacing.lg),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
-                                Text(
-                                  roll.filmStock,
-                                  style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: colors.textPrimary,
+                                Expanded(
+                                  child: Text(
+                                    roll.filmStock,
+                                    style: TextStyle(
+                                      fontSize: AppFontSize.title,
+                                      fontWeight: FontWeight.bold,
+                                      color: colors.textPrimary,
+                                    ),
                                   ),
                                 ),
-                                const Spacer(),
+                                const SizedBox(width: AppSpacing.sm),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm + 2,
+                                    vertical: AppSpacing.xs,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: brandColor.withOpacity(0.15),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: brandColor.withOpacity(0.4)),
+                                    color: brandTextColor.withValues(alpha: 0.12),
+                                    borderRadius: AppRadius.smAll,
+                                    border: Border.all(color: brandTextColor.withValues(alpha: 0.4)),
                                   ),
                                   child: Text(
                                     roll.format.displayName,
                                     style: TextStyle(
-                                      color: brandColor,
+                                      color: brandTextColor,
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 12,
+                                      fontSize: AppFontSize.caption,
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: AppSpacing.md),
                             _buildInfoRow(colors, Icons.camera_alt_outlined, '使用相机', roll.cameraModel),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: AppSpacing.xs + 2),
                             _buildInfoRow(colors, Icons.calendar_today_outlined, '开始拍摄', dateStr),
                             if (roll.endLocation.isNotEmpty) ...[
-                              const SizedBox(height: 6),
+                              const SizedBox(height: AppSpacing.xs + 2),
                               _buildInfoRow(colors, Icons.place_outlined, '拍摄地点', roll.endLocation),
                             ],
                             if (roll.scanner.isNotEmpty) ...[
-                              const SizedBox(height: 6),
+                              const SizedBox(height: AppSpacing.xs + 2),
                               _buildInfoRow(colors, Icons.scanner_outlined, '扫描仪', roll.scanner),
                             ],
                             if (roll.filmLab.isNotEmpty) ...[
-                              const SizedBox(height: 6),
+                              const SizedBox(height: AppSpacing.xs + 2),
                               _buildInfoRow(colors, Icons.storefront_outlined, '冲洗暗房', roll.filmLab),
                             ],
                             if (roll.notes.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              Divider(color: colors.border, height: 16),
+                              const SizedBox(height: AppSpacing.sm),
+                              Divider(color: colors.border, height: AppSpacing.lg),
                               Text(
                                 '备注: ${roll.notes}',
                                 style: TextStyle(
                                   color: colors.textSecondary,
-                                  fontSize: 13,
+                                  fontSize: AppFontSize.body,
                                   fontStyle: FontStyle.italic,
                                 ),
                               ),
@@ -144,15 +150,18 @@ class RollDetailScreen extends StatelessWidget {
               // 底片列表标题与统计
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xl,
+                    vertical: AppSpacing.sm,
+                  ),
                   child: Row(
                     children: [
                       const Icon(Icons.grid_view_rounded, size: 18, color: AppTheme.amberGold),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
                       Text(
                         '底片夹 (${roll.photos.length} 张)',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: AppFontSize.title,
                           fontWeight: FontWeight.bold,
                           color: colors.textPrimary,
                         ),
@@ -162,10 +171,10 @@ class RollDetailScreen extends StatelessWidget {
                         onPressed: () {
                           ImportSourceDialog.show(context: context, roll: roll);
                         },
-                        icon: const Icon(Icons.add, size: 16, color: AppTheme.amberGold),
-                        label: const Text(
+                        icon: Icon(Icons.add, size: 16, color: colors.accentText),
+                        label: Text(
                           '导入更多',
-                          style: TextStyle(color: AppTheme.amberGold, fontSize: 13),
+                          style: TextStyle(color: colors.accentText, fontSize: AppFontSize.body),
                         ),
                       ),
                     ],
@@ -177,11 +186,11 @@ class RollDetailScreen extends StatelessWidget {
               if (roll.photos.isEmpty)
                 SliverToBoxAdapter(
                   child: Container(
-                    margin: const EdgeInsets.all(20),
+                    margin: const EdgeInsets.all(AppSpacing.xl),
                     padding: const EdgeInsets.symmetric(vertical: 40),
                     decoration: BoxDecoration(
                       color: colors.surface,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: AppRadius.lgAll,
                       border: Border.all(color: colors.border),
                     ),
                     child: Center(
@@ -189,12 +198,12 @@ class RollDetailScreen extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.photo_library_outlined, size: 48, color: colors.textMuted),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppSpacing.md),
                           Text(
                             '这一卷还没有导入任何照片',
-                            style: TextStyle(color: colors.textSecondary, fontSize: 14),
+                            style: TextStyle(color: colors.textSecondary, fontSize: AppFontSize.section),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppSpacing.lg),
                           ElevatedButton.icon(
                             onPressed: () {
                               ImportSourceDialog.show(context: context, roll: roll);
@@ -209,12 +218,15 @@ class RollDetailScreen extends StatelessWidget {
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.sm,
+                  ),
                   sliver: SliverGrid(
                     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                       maxCrossAxisExtent: 180,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
+                      mainAxisSpacing: AppSpacing.md,
+                      crossAxisSpacing: AppSpacing.md,
                       childAspectRatio: 0.8,
                     ),
                     delegate: SliverChildBuilderDelegate(
@@ -250,11 +262,11 @@ class RollDetailScreen extends StatelessWidget {
                               isCover: isCover,
                             );
                           },
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: AppRadius.lgAll,
                           child: Container(
                             decoration: BoxDecoration(
                               color: colors.surface,
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: AppRadius.lgAll,
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: Stack(
@@ -268,19 +280,22 @@ class RollDetailScreen extends StatelessWidget {
                                 ),
                                 // 帧号指示徽标
                                 Positioned(
-                                  top: 8,
-                                  left: 8,
+                                  top: AppSpacing.sm,
+                                  left: AppSpacing.sm,
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.sm,
+                                      vertical: 3,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: Colors.black.withOpacity(0.75),
-                                      borderRadius: BorderRadius.circular(6),
+                                      color: Colors.black.withValues(alpha: 0.75),
+                                      borderRadius: AppRadius.smAll,
                                     ),
                                     child: Text(
                                       '#${photo.frameNumber.toString().padLeft(2, '0')}',
                                       style: const TextStyle(
                                         color: AppTheme.amberGold,
-                                        fontSize: 11,
+                                        fontSize: AppFontSize.badge,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -288,19 +303,22 @@ class RollDetailScreen extends StatelessWidget {
                                 ),
                                 if (isCover)
                                   Positioned(
-                                    top: 8,
-                                    right: 8,
+                                    top: AppSpacing.sm,
+                                    right: AppSpacing.sm,
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.sm,
+                                        vertical: 3,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: AppTheme.amberGold,
-                                        borderRadius: BorderRadius.circular(6),
+                                        borderRadius: AppRadius.smAll,
                                       ),
                                       child: const Text(
                                         '封面',
                                         style: TextStyle(
                                           color: Colors.black,
-                                          fontSize: 10,
+                                          fontSize: AppFontSize.badge,
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
@@ -311,7 +329,7 @@ class RollDetailScreen extends StatelessWidget {
                                   child: IgnorePointer(
                                     child: Container(
                                       decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(16),
+                                        borderRadius: AppRadius.lgAll,
                                         border: Border.all(
                                           color: isCover ? AppTheme.amberGold : colors.border,
                                           width: isCover ? 2.0 : 1.0,
@@ -391,7 +409,7 @@ class RollDetailScreen extends StatelessWidget {
       position: position,
       color: colors.surfaceVariant,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.lgAll,
         side: BorderSide(color: colors.border),
       ),
       elevation: 8,
@@ -444,27 +462,40 @@ class RollDetailScreen extends StatelessWidget {
 
     if (!context.mounted || selected == null) return;
 
-    final provider = context.read<FilmVaultProvider>();
+    final provider = context.read<VaultProvider>();
     if (selected == 'set_cover') {
-      await provider.setCoverPhoto(rollId: roll.id, photoPath: photo.filePath);
-      if (context.mounted) {
-        final colors = AppTheme.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: colors.surfaceVariant,
-            content: Row(
-              children: [
-                const Icon(Icons.check_circle, color: AppTheme.amberGold, size: 20),
-                const SizedBox(width: 8),
-                Text(
-                  '已将 #${photo.frameNumber.toString().padLeft(2, '0')} 设为胶卷封面，将在主页卡片呈现',
-                  style: TextStyle(color: colors.textPrimary),
-                ),
-              ],
+      try {
+        await provider.setCoverPhoto(rollId: roll.id, photoPath: photo.filePath);
+        if (context.mounted) {
+          final innerColors = AppTheme.of(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: innerColors.surfaceVariant,
+              content: Row(
+                children: [
+                  Icon(Icons.check_circle, color: innerColors.accentText, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '已将 #${photo.frameNumber.toString().padLeft(2, '0')} 设为胶卷封面，将在主页卡片呈现',
+                      style: TextStyle(color: innerColors.textPrimary),
+                    ),
+                  ),
+                ],
+              ),
+              duration: const Duration(seconds: 2),
             ),
-            duration: const Duration(seconds: 2),
-          ),
-        );
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: Colors.redAccent,
+              content: Text('设置封面失败: $e'),
+            ),
+          );
+        }
       }
     } else if (selected == 'view') {
       Navigator.of(context).push(
@@ -479,7 +510,7 @@ class RollDetailScreen extends StatelessWidget {
 
   void _confirmDeletePhoto(
     BuildContext context,
-    FilmVaultProvider provider,
+    VaultProvider provider,
     FilmRoll roll,
     FilmPhoto photo,
   ) {
@@ -494,7 +525,7 @@ class RollDetailScreen extends StatelessWidget {
           style: TextStyle(color: colors.textSecondary, fontSize: 13, height: 1.5),
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadius.lgAll,
           side: BorderSide(color: colors.border),
         ),
         actions: [
@@ -505,18 +536,29 @@ class RollDetailScreen extends StatelessWidget {
           ElevatedButton(
             onPressed: () async {
               Navigator.of(ctx).pop();
-              await provider.deletePhoto(rollId: roll.id, photoId: photo.id);
-              if (context.mounted) {
-                final colors = AppTheme.of(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    backgroundColor: colors.surfaceVariant,
-                    content: Text(
-                      '已删除底片 #${photo.frameNumber.toString().padLeft(2, '0')}',
-                      style: TextStyle(color: colors.textPrimary),
+              try {
+                await provider.deletePhoto(rollId: roll.id, photoId: photo.id);
+                if (context.mounted) {
+                  final innerColors = AppTheme.of(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: innerColors.surfaceVariant,
+                      content: Text(
+                        '已删除底片 #${photo.frameNumber.toString().padLeft(2, '0')}',
+                        style: TextStyle(color: innerColors.textPrimary),
+                      ),
                     ),
-                  ),
-                );
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: Colors.redAccent,
+                      content: Text('删除底片失败: $e'),
+                    ),
+                  );
+                }
               }
             },
             style: ElevatedButton.styleFrom(

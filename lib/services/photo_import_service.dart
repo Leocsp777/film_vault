@@ -15,7 +15,29 @@ enum ImportSource {
   files,   // 文件管理器
 }
 
+class PhotoImportException implements Exception {
+  final String message;
+  final List<FilmPhoto> importedPhotos;
+
+  const PhotoImportException(
+    this.message, {
+    this.importedPhotos = const [],
+  });
+
+  @override
+  String toString() => message;
+}
+
 class PhotoImportService {
+  /// 跨平台 Flutter 解码器稳定支持的图像格式（排除无法直接解码的 RAW 及跨端不兼容格式）
+  static const List<String> supportedExtensions = [
+    'jpg',
+    'jpeg',
+    'png',
+    'heic',
+    'webp',
+  ];
+
   final StorageService _storageService;
   final ImagePicker _imagePicker;
   final Uuid _uuid = const Uuid();
@@ -31,19 +53,14 @@ class PhotoImportService {
     required String rollId,
     required int startingFrameNumber,
   }) async {
-    try {
-      final List<XFile> pickedImages = await _imagePicker.pickMultiImage();
-      if (pickedImages.isEmpty) return [];
+    final List<XFile> pickedImages = await _imagePicker.pickMultiImage();
+    if (pickedImages.isEmpty) return [];
 
-      return await _processAndSaveFiles(
-        filePaths: pickedImages.map((x) => x.path).toList(),
-        rollId: rollId,
-        startingFrameNumber: startingFrameNumber,
-      );
-    } catch (e) {
-      debugPrint('Error picking from gallery: $e');
-      return [];
-    }
+    return _processAndSaveFiles(
+      filePaths: pickedImages.map((x) => x.path).toList(),
+      rollId: rollId,
+      startingFrameNumber: startingFrameNumber,
+    );
   }
 
   /// 从文件管理器选取图片文件导入 (支持桌面端 Windows / Mac，移动端，及 Web)
@@ -51,29 +68,24 @@ class PhotoImportService {
     required String rollId,
     required int startingFrameNumber,
   }) async {
-    try {
-      final FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'heic', 'tif', 'tiff', 'dng', 'cr2', 'nef', 'arw'],
-        allowMultiple: true,
-      );
+    final FilePickerResult? result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: supportedExtensions,
+      allowMultiple: true,
+    );
 
-      if (result == null || result.paths.isEmpty) return [];
+    if (result == null || result.paths.isEmpty) return [];
 
-      final validPaths = result.paths
-          .where((path) => path != null && path.isNotEmpty)
-          .cast<String>()
-          .toList();
+    final validPaths = result.paths
+        .where((path) => path != null && path.isNotEmpty)
+        .cast<String>()
+        .toList();
 
-      return await _processAndSaveFiles(
-        filePaths: validPaths,
-        rollId: rollId,
-        startingFrameNumber: startingFrameNumber,
-      );
-    } catch (e) {
-      debugPrint('Error picking from files: $e');
-      return [];
-    }
+    return _processAndSaveFiles(
+      filePaths: validPaths,
+      rollId: rollId,
+      startingFrameNumber: startingFrameNumber,
+    );
   }
 
   /// 将选取的照片拷贝至专属胶卷目录，并生成底片记录
@@ -83,6 +95,7 @@ class PhotoImportService {
     required int startingFrameNumber,
   }) async {
     final List<FilmPhoto> importedPhotos = [];
+    final List<String> failedDetails = [];
     int currentFrame = startingFrameNumber;
     final effectiveBaseDir = await _storageService.getEffectiveStoragePath();
 
@@ -91,7 +104,7 @@ class PhotoImportService {
         final originalName = p.basename(srcPath);
         final photoId = _uuid.v4();
 
-        // 统一在本地底片库内保留副本，防止原图被移动或清理
+        // 统一在本地底片库内保留副本，防止原图被移动或清理；若拷贝失败必须报错，不可静默退回临时路径
         final savedPath = await savePhotoFile(
           srcPath,
           rollId,
@@ -113,7 +126,18 @@ class PhotoImportService {
         currentFrame++;
       } catch (e) {
         debugPrint('Failed to save photo $srcPath: $e');
+        failedDetails.add('${p.basename(srcPath)}: $e');
       }
+    }
+
+    if (failedDetails.isNotEmpty) {
+      if (importedPhotos.isEmpty) {
+        throw PhotoImportException('照片写入底片库失败（${failedDetails.first}）');
+      }
+      throw PhotoImportException(
+        '部分照片写入失败（成功 ${importedPhotos.length} 张，失败 ${failedDetails.length} 张）：${failedDetails.first}',
+        importedPhotos: importedPhotos,
+      );
     }
 
     return importedPhotos;

@@ -9,34 +9,27 @@ Future<String> savePhotoFile(
   String photoId, {
   String? baseDir,
 }) async {
-  try {
-    final srcFile = File(srcPath);
-    if (!await srcFile.exists()) return srcPath;
-
-    Directory targetDir;
-    if (baseDir != null && baseDir.trim().isNotEmpty) {
-      targetDir = Directory(p.join(baseDir.trim(), rollId));
-    } else {
-      Directory docDir;
-      try {
-        docDir = await getApplicationDocumentsDirectory();
-      } catch (_) {
-        docDir = Directory.current;
-      }
-      targetDir = Directory(p.join(docDir.path, 'FilmVault', 'photos', rollId));
-    }
-
-    if (!await targetDir.exists()) {
-      await targetDir.create(recursive: true);
-    }
-
-    final extension = p.extension(srcPath);
-    final targetFileName = 'frame_${frameNumber}_$photoId$extension';
-    final destPath = p.join(targetDir.path, targetFileName);
-
-    await srcFile.copy(destPath);
-    return destPath;
-  } catch (e) {
-    return srcPath;
+  final srcFile = File(srcPath);
+  if (!await srcFile.exists()) {
+    throw FileSystemException('待导入的照片源文件不存在或无法访问', srcPath);
   }
+
+  final Directory targetDir;
+  if (baseDir != null && baseDir.trim().isNotEmpty) {
+    targetDir = Directory(p.join(baseDir.trim(), rollId));
+  } else {
+    final docDir = await getApplicationDocumentsDirectory();
+    targetDir = Directory(p.join(docDir.path, 'FilmVault', 'photos', rollId));
+  }
+
+  if (!await targetDir.exists()) {
+    await targetDir.create(recursive: true);
+  }
+
+  final extension = p.extension(srcPath);
+  final targetFileName = 'frame_${frameNumber}_$photoId$extension';
+  final destPath = p.join(targetDir.path, targetFileName);
+
+  await srcFile.copy(destPath);
+  return destPath;
 }
