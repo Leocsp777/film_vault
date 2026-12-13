@@ -175,10 +175,56 @@ jobs:
           name: FilmVault-macOS
           path: FilmVault-macOS.dmg
 
-  # 5. 仅在推送 v* 版本标签时，自动聚合三端安装包并创建 GitHub Release 页面
+  # 5. 打 v* 标签或手动触发时，自动编译 Linux 桌面便携包
+  build-linux:
+    name: Build Linux TAR.GZ
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux desktop build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+
+      - name: Setup Flutter (3.47.7)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Linux Release
+        run: flutter build linux --release
+
+      - name: Package Linux Release TAR.GZ
+        run: |
+          BUNDLE_DIR=$(find build/linux -maxdepth 3 -type d -name bundle | head -n 1)
+          if [ -z "$BUNDLE_DIR" ] || [ ! -d "$BUNDLE_DIR" ]; then
+            echo "Linux build bundle directory not found"
+            exit 1
+          fi
+          rm -rf build/linux_pkg FilmVault-Linux.tar.gz
+          mkdir -p build/linux_pkg/FilmVault-Linux
+          cp -a "$BUNDLE_DIR"/. build/linux_pkg/FilmVault-Linux/
+          tar -czf FilmVault-Linux.tar.gz -C build/linux_pkg FilmVault-Linux
+
+      - name: Upload Linux TAR.GZ artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FilmVault-Linux
+          path: FilmVault-Linux.tar.gz
+
+  # 6. 仅在推送 v* 版本标签时，自动聚合四端安装包并创建 GitHub Release 页面
   release:
     name: Publish GitHub Release
-    needs: [build-android, build-windows, build-macos]
+    needs: [build-android, build-windows, build-macos, build-linux]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
