@@ -291,13 +291,13 @@ void main() {
       expect(provider.themeMode, equals(ThemeMode.light));
       expect(await storageService.getThemeMode(), equals('light'));
 
-      // 校验浅色模式高对比度专用文字色
-      expect(AppTheme.lightColors.accentText, equals(const Color(0xFFB45309)));
-      expect(AppTheme.lightColors.ilfordText, equals(const Color(0xFF4B5563)));
-      expect(AppTheme.lightColors.portableGreenText, equals(const Color(0xFF047857)));
+      // 校验浅色模式语义前景色与 6px 分类色点色（零色偏中性灰阶新色板）
+      expect(AppTheme.lightColors.accentText, equals(const Color(0xFF9A5B00)));
+      expect(AppTheme.lightColors.ilfordText, equals(const Color(0xFF8A8A90)));
+      expect(AppTheme.lightColors.portableGreenText, equals(const Color(0xFF1F8847)));
       expect(
         AppTheme.lightColors.brandTextColorForStock('Ilford HP5 Plus 400'),
-        equals(const Color(0xFF4B5563)),
+        equals(const Color(0xFF8A8A90)),
       );
 
       // 校验不可解码的 RAW 格式已从白名单移除

@@ -1,21 +1,30 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 /// 仿胶片边缘齿孔装饰条
 class FilmSprocketBar extends StatelessWidget {
   final int holeCount;
   final double height;
 
+  /// 自定义条底色（默认取主题 colors.bg）
+  final Color? backgroundColor;
+
+  /// 自定义齿孔色（默认取主题 colors.borderStrong）
+  final Color? holeColor;
+
   const FilmSprocketBar({
     super.key,
-    this.holeCount = 12,
-    this.height = 14,
+    this.holeCount = 20,
+    this.height = 16,
+    this.backgroundColor,
+    this.holeColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final barBg = isDark ? const Color(0xFF161619) : const Color(0xFFE2E4EB);
-    final holeColor = isDark ? const Color(0xFF2E2E36) : const Color(0xFFFAFBFD);
+    final colors = AppTheme.of(context);
+    final barBg = backgroundColor ?? colors.bg;
+    final hole = holeColor ?? colors.borderStrong;
 
     return Container(
       height: height,
@@ -28,8 +37,8 @@ class FilmSprocketBar extends StatelessWidget {
             width: 7,
             height: height * 0.6,
             decoration: BoxDecoration(
-              color: holeColor,
-              borderRadius: BorderRadius.circular(1.5),
+              color: hole,
+              borderRadius: BorderRadius.circular(AppRadius.xs),
             ),
           ),
         ),

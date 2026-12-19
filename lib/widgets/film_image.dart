@@ -27,16 +27,54 @@ class FilmImage extends StatelessWidget {
     this.quarterTurns = 0,
   });
 
+  /// 凹槽底占位：错误态为 24px 线性图标 +「无法读取」，加载态为低对比静态骨架
+  Widget _buildPlaceholder(
+    AppColors colors, {
+    required bool loading,
+    String? label,
+  }) {
+    return Container(
+      width: width,
+      height: height,
+      color: colors.surfaceVariant,
+      alignment: Alignment.center,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: loading
+              ? Container(
+                  width: 24,
+                  height: 2,
+                  decoration: BoxDecoration(
+                    color: colors.borderStrong,
+                    borderRadius: BorderRadius.circular(1),
+                  ),
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.broken_image_outlined,
+                      size: 24,
+                      color: colors.textMuted,
+                    ),
+                    if (label != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(label, style: AppType.xs(color: colors.textMuted)),
+                    ],
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.of(context);
     if (path.isEmpty) {
-      return Container(
-        width: width,
-        height: height,
-        color: colors.surfaceVariant,
-        child: Center(child: Icon(Icons.broken_image, color: colors.textMuted)),
-      );
+      return _buildPlaceholder(colors, loading: false, label: '无法读取');
     }
 
     final baseProvider = getFilmImageProvider(path);
@@ -51,15 +89,15 @@ class FilmImage extends StatelessWidget {
       height: height,
       filterQuality: filterQuality,
       gaplessPlayback: true,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded) return child;
+        if (frame == null) {
+          return _buildPlaceholder(colors, loading: true);
+        }
+        return child;
+      },
       errorBuilder: (context, error, stackTrace) {
-        return Container(
-          width: width,
-          height: height,
-          color: colors.surfaceVariant,
-          child: Center(
-            child: Icon(Icons.broken_image_outlined, color: colors.textMuted, size: 24),
-          ),
-        );
+        return _buildPlaceholder(colors, loading: false, label: '无法读取');
       },
     );
 

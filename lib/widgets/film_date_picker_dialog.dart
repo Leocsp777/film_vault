@@ -41,6 +41,8 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
   late ScrollController _yearScrollController;
   _PickerMode _mode = _PickerMode.day;
 
+  static const double _yearRowExtent = 52.0;
+
   static const List<String> _weekdays = [
     '周一',
     '周二',
@@ -69,7 +71,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
 
     final initialYearIndex = _displayedMonth.year - widget.firstDate.year;
     final initialRow = (initialYearIndex / 3).floor();
-    final initialOffset = (initialRow * 50.0) - 80.0;
+    final initialOffset = (initialRow * _yearRowExtent) - 80.0;
     _yearScrollController = ScrollController(
       initialScrollOffset: initialOffset > 0 ? initialOffset : 0,
     );
@@ -87,7 +89,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
       if (_yearScrollController.hasClients) {
         final yearIndex = _displayedMonth.year - widget.firstDate.year;
         final row = (yearIndex / 3).floor();
-        final offset = (row * 50.0) - 80.0;
+        final offset = (row * _yearRowExtent) - 80.0;
         final max = _yearScrollController.position.maxScrollExtent;
         _yearScrollController.jumpTo(offset.clamp(0.0, max));
       }
@@ -96,13 +98,15 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
 
   void _goToPreviousMonth() {
     setState(() {
-      _displayedMonth = DateTime(_displayedMonth.year, _displayedMonth.month - 1, 1);
+      _displayedMonth =
+          DateTime(_displayedMonth.year, _displayedMonth.month - 1, 1);
     });
   }
 
   void _goToNextMonth() {
     setState(() {
-      _displayedMonth = DateTime(_displayedMonth.year, _displayedMonth.month + 1, 1);
+      _displayedMonth =
+          DateTime(_displayedMonth.year, _displayedMonth.month + 1, 1);
     });
   }
 
@@ -110,123 +114,142 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
   Widget build(BuildContext context) {
     final colors = AppTheme.of(context);
     final weekdayStr = _weekdays[_selectedDate.weekday - 1];
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final isCompact = screenWidth < AppLayout.compactDialogBreakpoint;
+    final isCompact =
+        MediaQuery.sizeOf(context).width < AppBreakpoints.compactMax;
+    final touch = isCompact;
+
+    final content = isCompact
+        ? SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildCompactHeader(colors, weekdayStr),
+                Container(height: AppStroke.hairline, color: colors.border),
+                _buildCalendarPanel(colors, touch: touch),
+              ],
+            ),
+          )
+        : IntrinsicHeight(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 左侧日期预览栏（宽屏双栏）
+                _buildPreviewPanel(colors, weekdayStr),
+                VerticalDivider(
+                  width: AppStroke.hairline,
+                  thickness: AppStroke.hairline,
+                  color: colors.border,
+                ),
+                // 右侧日历面板与操作按钮
+                _buildCalendarPanel(colors, width: 335, touch: touch),
+              ],
+            ),
+          );
 
     return Dialog(
-      backgroundColor: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.xlAll,
-        side: BorderSide(color: colors.border),
-      ),
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       insetPadding: EdgeInsets.symmetric(
-        horizontal: isCompact ? AppSpacing.lg : AppSpacing.xxl,
-        vertical: AppSpacing.xxl,
+        horizontal: isCompact ? AppSpacing.lg : AppSpacing.xl,
+        vertical: AppSpacing.xl,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: isCompact
-          ? ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 340),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildCompactHeader(colors, weekdayStr),
-                    Divider(height: 1, color: colors.border),
-                    _buildCalendarPanel(colors, width: null),
-                  ],
-                ),
-              ),
-            )
-          : IntrinsicHeight(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 左侧日期预览栏（桌面宽屏双栏）
-                  Container(
-                    width: 168,
-                    color: colors.surfaceVariant,
-                    padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '选择日期',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: colors.textMuted,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        Text(
-                          '${_selectedDate.year}年',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            '${_selectedDate.month}月${_selectedDate.day}日',
-                            style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.bold,
-                              color: colors.textPrimary,
-                              letterSpacing: 0.3,
-                            ),
-                            maxLines: 1,
-                            softWrap: false,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          weekdayStr,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: colors.accentText,
-                          ),
-                        ),
-                        const Spacer(),
-                        Icon(Icons.edit_calendar_outlined, size: 20, color: colors.textMuted),
-                      ],
-                    ),
-                  ),
-
-                  // 中间分割线
-                  VerticalDivider(width: 1, color: colors.border),
-
-                  // 右侧日历面板与操作按钮
-                  _buildCalendarPanel(colors, width: 336),
-                ],
-              ),
+      child: ConstrainedBox(
+        // 内容区 168 + 1 + 335 = 504，外框左右各 1px 描边共 506
+        constraints: BoxConstraints(maxWidth: isCompact ? 340 : 506),
+        child: Container(
+          decoration: BoxDecoration(
+            color: colors.surfaceElevated,
+            borderRadius: AppRadius.lgAll,
+            border: Border.all(
+              color: colors.borderStrong,
+              width: AppStroke.hairline,
             ),
+            boxShadow: [colors.shadowFloat],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Material(
+            type: MaterialType.transparency,
+            child: content,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPreviewPanel(AppColors colors, String weekdayStr) {
+    return Container(
+      width: 168,
+      color: colors.surfaceVariant,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '选择日期',
+            style: AppType.sm(
+              color: colors.textMuted,
+              fontWeight: AppType.wMedium,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            '${_selectedDate.year}年',
+            style: AppType.monoBase(color: colors.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${_selectedDate.month}月${_selectedDate.day}日',
+              style: AppType.monoXl(color: colors.textPrimary),
+              maxLines: 1,
+              softWrap: false,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            weekdayStr,
+            style: AppType.monoBase(
+              color: colors.accentText,
+              fontWeight: AppType.wMedium,
+            ),
+          ),
+          const Spacer(),
+          Icon(
+            Icons.edit_calendar_outlined,
+            size: 20,
+            color: colors.textMuted,
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildCompactHeader(AppColors colors, String weekdayStr) {
     return Container(
       color: colors.surfaceVariant,
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        14,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             '选择日期',
-            style: TextStyle(
-              fontSize: 12,
+            style: AppType.sm(
               color: colors.textMuted,
-              fontWeight: FontWeight.w500,
+              fontWeight: AppType.wMedium,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xs + 2),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -237,23 +260,18 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     '${_selectedDate.year}年${_selectedDate.month}月${_selectedDate.day}日',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: colors.textPrimary,
-                    ),
+                    style: AppType.monoXl(color: colors.textPrimary),
                     maxLines: 1,
                     softWrap: false,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 weekdayStr,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
+                style: AppType.monoBase(
                   color: colors.accentText,
+                  fontWeight: AppType.wMedium,
                 ),
               ),
             ],
@@ -263,103 +281,82 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
     );
   }
 
-  Widget _buildCalendarPanel(AppColors colors, {double? width}) {
+  Widget _buildCalendarPanel(
+    AppColors colors, {
+    double? width,
+    required bool touch,
+  }) {
+    final navExtent = touch ? AppBreakpoints.minTouch : 40.0;
+    final buttonHeight = touch ? AppBreakpoints.minTouch : 32.0;
+    final bodyHeight = touch ? 344.0 : 300.0;
+
     return Container(
       width: width,
-      color: colors.surface,
+      color: colors.surfaceElevated,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 顶部导航栏 (年月下拉切换与快捷翻月)
+          // 顶部导航栏（年月切换与快捷翻月）
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
             child: Row(
               children: [
-                InkWell(
-                  onTap: () {
-                    if (_mode == _PickerMode.day) {
-                      _switchToYearMode();
-                    } else if (_mode == _PickerMode.year) {
-                      setState(() => _mode = _PickerMode.day);
-                    } else {
-                      _switchToYearMode();
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _mode == _PickerMode.year
-                              ? '${_displayedMonth.year}年'
-                              : _mode == _PickerMode.month
-                                  ? '${_displayedMonth.year}年 选择月份'
-                                  : '${_displayedMonth.year}年${_displayedMonth.month}月',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          _mode == _PickerMode.day
-                              ? Icons.arrow_drop_down
-                              : Icons.arrow_drop_up,
-                          color: colors.accentText,
-                          size: 20,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                _buildMonthYearButton(colors, navExtent),
                 const Spacer(),
                 if (_mode == _PickerMode.day) ...[
-                  IconButton(
-                    icon: Icon(Icons.chevron_left, color: colors.textSecondary, size: 22),
-                    tooltip: '上一月',
-                    onPressed: _goToPreviousMonth,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: AppLayout.minTouchTarget,
-                      minHeight: AppLayout.minTouchTarget,
-                    ),
+                  _buildNavIconButton(
+                    colors,
+                    Icons.chevron_left,
+                    '上一月',
+                    _goToPreviousMonth,
+                    navExtent,
                   ),
-                  IconButton(
-                    icon: Icon(Icons.chevron_right, color: colors.textSecondary, size: 22),
-                    tooltip: '下一月',
-                    onPressed: _goToNextMonth,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: AppLayout.minTouchTarget,
-                      minHeight: AppLayout.minTouchTarget,
-                    ),
+                  _buildNavIconButton(
+                    colors,
+                    Icons.chevron_right,
+                    '下一月',
+                    _goToNextMonth,
+                    navExtent,
                   ),
                 ] else if (_mode == _PickerMode.month) ...[
                   TextButton.icon(
                     onPressed: _switchToYearMode,
-                    icon: Icon(Icons.arrow_back, size: 14, color: colors.accentText),
-                    label: Text('重选年份', style: TextStyle(color: colors.accentText, fontSize: 12)),
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                    icon: Icon(
+                      Icons.arrow_back,
+                      size: 14,
+                      color: colors.accentText,
+                    ),
+                    label: Text(
+                      '重选年份',
+                      style: AppType.sm(color: colors.accentText),
+                    ),
+                    style: TextButton.styleFrom(
+                      minimumSize: Size(0, navExtent),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                      foregroundColor: colors.accentText,
+                    ),
                   ),
                 ],
               ],
             ),
           ),
 
-          Divider(color: colors.border, height: 1),
+          Container(height: AppStroke.hairline, color: colors.border),
 
-          // 内容主体区域（固定高度 260px，切换模式丝滑平稳）
+          // 内容主体区域（固定高度，切换模式平稳）
           SizedBox(
-            height: 260,
-            child: _buildBody(),
+            height: bodyHeight,
+            child: _buildBody(colors, touch),
           ),
 
-          Divider(color: colors.border, height: 1),
+          Container(height: AppStroke.hairline, color: colors.border),
 
-          // 底部操作按钮：取消采用次级样式，确定采用实心琥珀金主按钮拉开主次层级
+          // 底部操作按钮
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.lg,
@@ -371,37 +368,36 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(64, AppLayout.minTouchTarget),
+                    minimumSize: Size(64, buttonHeight),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
                     foregroundColor: colors.textSecondary,
                   ),
                   child: Text(
                     '取消',
-                    style: TextStyle(
-                      color: colors.textSecondary,
-                      fontSize: AppFontSize.body,
-                    ),
+                    style: AppType.base(color: colors.textSecondary),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 ElevatedButton(
                   onPressed: () => Navigator.of(context).pop(_selectedDate),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.amberGold,
-                    foregroundColor: Colors.black,
-                    minimumSize: const Size(84, AppLayout.minTouchTarget),
+                    backgroundColor: colors.accent,
+                    foregroundColor: colors.onAccent,
+                    elevation: 0,
+                    minimumSize: Size(84, buttonHeight),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xl,
-                      vertical: AppSpacing.sm,
+                      horizontal: AppSpacing.lg,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: AppRadius.mdAll,
+                      borderRadius: AppRadius.smAll,
                     ),
                   ),
-                  child: const Text(
+                  child: Text(
                     '确定',
-                    style: TextStyle(
-                      fontSize: AppFontSize.section,
-                      fontWeight: FontWeight.bold,
+                    style: AppType.base(color: colors.onAccent).copyWith(
+                      fontWeight: AppType.wMedium,
                     ),
                   ),
                 ),
@@ -413,31 +409,98 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildMonthYearButton(AppColors colors, double extent) {
+    final label = _mode == _PickerMode.year
+        ? '${_displayedMonth.year}年'
+        : _mode == _PickerMode.month
+            ? '${_displayedMonth.year}年 选择月份'
+            : '${_displayedMonth.year}年${_displayedMonth.month}月';
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: AppRadius.smAll,
+        onTap: () {
+          if (_mode == _PickerMode.day) {
+            _switchToYearMode();
+          } else if (_mode == _PickerMode.year) {
+            setState(() => _mode = _PickerMode.day);
+          } else {
+            _switchToYearMode();
+          }
+        },
+        child: Container(
+          alignment: Alignment.center,
+          constraints: BoxConstraints(minHeight: extent, minWidth: extent),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: AppType.monoBase(
+                  color: colors.textPrimary,
+                  fontWeight: AppType.wMedium,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Icon(
+                _mode == _PickerMode.day
+                    ? Icons.arrow_drop_down
+                    : Icons.arrow_drop_up,
+                color: colors.accentText,
+                size: 20,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavIconButton(
+    AppColors colors,
+    IconData icon,
+    String tooltip,
+    VoidCallback onPressed,
+    double extent,
+  ) {
+    return IconButton(
+      icon: Icon(icon, color: colors.textSecondary, size: 22),
+      tooltip: tooltip,
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      constraints: BoxConstraints.tightFor(width: extent, height: extent),
+    );
+  }
+
+  Widget _buildBody(AppColors colors, bool touch) {
     switch (_mode) {
       case _PickerMode.year:
-        return _buildYearGrid();
+        return _buildYearGrid(colors);
       case _PickerMode.month:
-        return _buildMonthGrid();
+        return _buildMonthGrid(colors);
       case _PickerMode.day:
-        return _buildDayGrid();
+        return _buildDayGrid(colors, touch);
     }
   }
 
   /// 1. 年份选择视图（点击年份直接跳转到月份选择）
-  Widget _buildYearGrid() {
-    final colors = AppTheme.of(context);
+  Widget _buildYearGrid(AppColors colors) {
     final yearCount = widget.lastDate.year - widget.firstDate.year + 1;
 
     return Scrollbar(
       controller: _yearScrollController,
       child: GridView.builder(
         controller: _yearScrollController,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.md,
+        ),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
+          mainAxisSpacing: AppSpacing.sm,
+          crossAxisSpacing: AppSpacing.sm,
           childAspectRatio: 2.1,
         ),
         itemCount: yearCount,
@@ -445,31 +508,17 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
           final year = widget.firstDate.year + index;
           final isSelected = year == _displayedMonth.year;
 
-          return InkWell(
+          return _buildGridCell(
+            colors: colors,
+            label: '$year年',
+            selected: isSelected,
             onTap: () {
               setState(() {
                 _displayedMonth = DateTime(year, _displayedMonth.month, 1);
-                // 选定年份后，直接跳转至月份选择！
+                // 选定年份后，直接跳转至月份选择
                 _mode = _PickerMode.month;
               });
             },
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isSelected ? AppTheme.amberGold : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-                border: isSelected ? null : Border.all(color: colors.border.withValues(alpha: 0.4)),
-              ),
-              child: Text(
-                '$year年',
-                style: TextStyle(
-                  color: isSelected ? Colors.black : colors.textPrimary,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  fontSize: 14,
-                ),
-              ),
-            ),
           );
         },
       ),
@@ -477,69 +526,97 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
   }
 
   /// 2. 月份选择视图（点击月份直接跳转到具体日）
-  Widget _buildMonthGrid() {
-    final colors = AppTheme.of(context);
+  Widget _buildMonthGrid(AppColors colors) {
     return GridView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
+        mainAxisSpacing: AppSpacing.sm,
+        crossAxisSpacing: AppSpacing.sm,
         childAspectRatio: 2.1,
       ),
       itemCount: 12,
       itemBuilder: (context, index) {
         final month = index + 1;
-        final isSelected = _displayedMonth.year == _selectedDate.year && month == _selectedDate.month;
+        final isSelected = _displayedMonth.year == _selectedDate.year &&
+            month == _selectedDate.month;
 
-        return InkWell(
+        return _buildGridCell(
+          colors: colors,
+          label: '$month月',
+          selected: isSelected,
           onTap: () {
             setState(() {
               _displayedMonth = DateTime(_displayedMonth.year, month, 1);
               // 同步更新选中日期，若原日期的日超出目标月总天数则取月末
               final maxDay = DateTime(_displayedMonth.year, month + 1, 0).day;
               final safeDay = _selectedDate.day.clamp(1, maxDay);
-              _selectedDate = DateTime(_displayedMonth.year, month, safeDay);
-              // 选定月份后，直接跳转至具体日选择！
+              _selectedDate =
+                  DateTime(_displayedMonth.year, month, safeDay);
+              // 选定月份后，直接跳转至具体日选择
               _mode = _PickerMode.day;
             });
           },
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: isSelected ? AppTheme.amberGold : colors.surfaceVariant,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isSelected ? AppTheme.amberGold : colors.border,
-              ),
-            ),
-            child: Text(
-              '$month月',
-              style: TextStyle(
-                color: isSelected ? Colors.black : colors.textPrimary,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                fontSize: 14,
-              ),
-            ),
-          ),
         );
       },
     );
   }
 
-  /// 3. 具体日选择视图 (日历星期与天数)
-  Widget _buildDayGrid() {
-    final colors = AppTheme.of(context);
-    final firstWeekday = DateTime(_displayedMonth.year, _displayedMonth.month, 1).weekday; // 1 = 周一, 7 = 周日
-    final leadingEmptySlots = firstWeekday - 1;
-    final daysInMonth = DateTime(_displayedMonth.year, _displayedMonth.month + 1, 0).day;
-    final totalSlots = leadingEmptySlots + daysInMonth;
+  Widget _buildGridCell({
+    required AppColors colors,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.xsAll,
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? colors.accent : Colors.transparent,
+            borderRadius: AppRadius.xsAll,
+            border: Border.all(
+              color: selected ? colors.accent : colors.border,
+              width: selected ? AppStroke.selectStroke : AppStroke.hairline,
+            ),
+          ),
+          child: Text(
+            label,
+            style: AppType.monoBase(
+              color: selected ? colors.onAccent : colors.textPrimary,
+              fontWeight:
+                  selected ? AppType.wMedium : AppType.wRegular,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
+  /// 3. 具体日选择视图（日历星期与天数）
+  Widget _buildDayGrid(AppColors colors, bool touch) {
+    final firstWeekday =
+        DateTime(_displayedMonth.year, _displayedMonth.month, 1).weekday;
+    final leadingEmptySlots = firstWeekday - 1;
+    final daysInMonth =
+        DateTime(_displayedMonth.year, _displayedMonth.month + 1, 0).day;
+    final totalSlots = leadingEmptySlots + daysInMonth;
     final now = DateTime.now();
+    final cellHeight = touch ? AppBreakpoints.minTouch : 40.0;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
       child: Column(
         children: [
           // 星期表头
@@ -549,26 +626,25 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                 child: Center(
                   child: Text(
                     header,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+                    style: AppType.monoSm(
                       color: colors.textMuted,
+                      fontWeight: AppType.wMedium,
                     ),
                   ),
                 ),
               );
             }).toList(),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xs),
           // 天数矩阵
           Expanded(
             child: GridView.builder(
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 7,
-                mainAxisSpacing: 4,
-                crossAxisSpacing: 4,
-                childAspectRatio: 1.15,
+                mainAxisSpacing: 2,
+                crossAxisSpacing: 2,
+                mainAxisExtent: cellHeight,
               ),
               itemCount: totalSlots,
               itemBuilder: (context, index) {
@@ -577,45 +653,72 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                 }
 
                 final day = index - leadingEmptySlots + 1;
-                final date = DateTime(_displayedMonth.year, _displayedMonth.month, day);
+                final date = DateTime(
+                  _displayedMonth.year,
+                  _displayedMonth.month,
+                  day,
+                );
                 final isSelected = date.year == _selectedDate.year &&
                     date.month == _selectedDate.month &&
                     date.day == _selectedDate.day;
-                final isToday = date.year == now.year && date.month == now.month && date.day == now.day;
-                final isOutOfRange = date.isBefore(widget.firstDate) || date.isAfter(widget.lastDate);
+                final isToday = date.year == now.year &&
+                    date.month == now.month &&
+                    date.day == now.day;
+                final isOutOfRange =
+                    date.isBefore(widget.firstDate) ||
+                    date.isAfter(widget.lastDate);
 
-                return InkWell(
-                  onTap: isOutOfRange
-                      ? null
-                      : () {
-                          setState(() {
-                            _selectedDate = date;
-                          });
-                        },
-                  borderRadius: BorderRadius.circular(16),
-                  child: Center(
+                final textColor = isOutOfRange
+                    ? colors.textMuted.withValues(alpha: 0.3)
+                    : (isSelected || isToday)
+                        ? colors.accentText
+                        : colors.textPrimary;
+
+                return Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: isOutOfRange
+                        ? null
+                        : () {
+                            setState(() {
+                              _selectedDate = date;
+                            });
+                          },
+                    borderRadius: AppRadius.xsAll,
                     child: Container(
-                      width: 30,
-                      height: 30,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: isSelected ? AppTheme.amberGold : Colors.transparent,
-                        shape: BoxShape.circle,
-                        border: isToday && !isSelected
-                            ? Border.all(color: AppTheme.amberGold, width: 1.2)
+                        color: isSelected
+                            ? colors.accent.withValues(alpha: 0.12)
+                            : Colors.transparent,
+                        borderRadius: AppRadius.xsAll,
+                        border: isSelected
+                            ? Border.all(
+                                color: colors.accent,
+                                width: AppStroke.selectStroke,
+                              )
                             : null,
                       ),
-                      child: Text(
-                        '$day',
-                        style: TextStyle(
-                          color: isOutOfRange
-                              ? colors.textMuted.withValues(alpha: 0.3)
-                              : isSelected
-                                  ? Colors.black
-                                  : colors.textPrimary,
-                          fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.normal,
-                          fontSize: 13,
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '$day',
+                            style: AppType.monoBase(
+                              color: textColor,
+                              fontWeight: isSelected || isToday
+                                  ? AppType.wMedium
+                                  : AppType.wRegular,
+                            ),
+                          ),
+                          if (isToday && !isSelected)
+                            Container(
+                              width: 12,
+                              height: 2,
+                              margin: const EdgeInsets.only(top: 2),
+                              color: colors.accent,
+                            ),
+                        ],
                       ),
                     ),
                   ),

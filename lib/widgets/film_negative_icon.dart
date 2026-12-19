@@ -8,18 +8,21 @@ enum FilmIconOrientation { horizontal, vertical }
 /// 精准还原 35mm 胶片底片的外框、矩形齿孔与中央感光画幅。
 class FilmNegativeIcon extends StatelessWidget {
   final double size;
-  final Color color;
+
+  /// 未指定时默认使用当前主题的中性次级文字色（不再默认品牌色）
+  final Color? color;
   final FilmIconOrientation orientation;
 
   const FilmNegativeIcon({
     super.key,
     this.size = 22,
-    this.color = AppTheme.amberGold,
+    this.color,
     this.orientation = FilmIconOrientation.horizontal,
   });
 
   @override
   Widget build(BuildContext context) {
+    final effectiveColor = color ?? AppTheme.of(context).textSecondary;
     return SizedBox(
       width: size,
       height: size,
@@ -29,7 +32,7 @@ class FilmNegativeIcon extends StatelessWidget {
               ? Size(size, size * 0.85)
               : Size(size * 0.85, size),
           painter: _FilmNegativePainter(
-            color: color,
+            color: effectiveColor,
             orientation: orientation,
           ),
         ),

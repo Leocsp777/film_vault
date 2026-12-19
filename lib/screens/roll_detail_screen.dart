@@ -6,12 +6,11 @@ import '../models/film_roll.dart';
 import '../providers/vault_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/film_image.dart';
-import '../widgets/film_sprocket_bar.dart';
 import '../widgets/import_source_dialog.dart';
 import 'new_roll_sheet.dart';
 import 'photo_viewer_screen.dart';
 
-class RollDetailScreen extends StatelessWidget {
+class RollDetailScreen extends StatefulWidget {
   final String rollId;
 
   const RollDetailScreen({
@@ -20,481 +19,1039 @@ class RollDetailScreen extends StatelessWidget {
   });
 
   @override
+  State<RollDetailScreen> createState() => _RollDetailScreenState();
+}
+
+class _RollDetailScreenState extends State<RollDetailScreen> {
+  static const Color _badgeTextColor = Color(0xFFEAEAEA);
+
+  /// expanded：右检查器栏显隐（默认显示）
+  bool _inspectorVisible = true;
+
+  /// medium：右侧滑出抽屉
+  bool _drawerOpen = false;
+
+  /// 当前上下文菜单选中的底片（选中态 2px accent 外框）
+  String? _selectedPhotoId;
+
+  @override
   Widget build(BuildContext context) {
     return Consumer<VaultProvider>(
       builder: (context, provider, child) {
-        final roll = provider.getRollById(rollId);
+        final roll = provider.getRollById(widget.rollId);
+        final colors = AppTheme.of(context);
+
         if (roll == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('胶卷详情')),
-            body: const Center(child: Text('该胶卷不存在或已被删除')),
+            backgroundColor: colors.bg,
+            appBar: AppBar(
+              backgroundColor: colors.bg,
+              title: Text(
+                '胶卷详情',
+                style: AppType.lg(desktop: true, color: colors.textPrimary),
+              ),
+            ),
+            body: Center(
+              child: Text(
+                '该胶卷不存在或已被删除',
+                style: AppType.base(desktop: true, color: colors.textSecondary),
+              ),
+            ),
           );
         }
 
-        final colors = AppTheme.of(context);
-        final brandColor = AppTheme.getBrandColorForStock(roll.filmStock);
-        final brandTextColor = colors.brandTextColorForStock(roll.filmStock);
-        final dateStr = DateFormat('yyyy年MM月dd日').format(roll.startDate);
+        final width = MediaQuery.sizeOf(context).width;
+        final compact = width < AppBreakpoints.compactMax;
+        final expanded = width >= AppBreakpoints.expandedMin;
+        final hPad = compact ? AppSpacing.lg : AppSpacing.xl;
+
         final photos = List<FilmPhoto>.from(roll.photos)
           ..sort((a, b) => a.frameNumber.compareTo(b.frameNumber));
+
+        final mainCanvas = _buildMainCanvas(
+          context,
+          provider,
+          roll,
+          photos,
+          compact: compact,
+          expanded: expanded,
+          hPad: hPad,
+        );
+
+        Widget body;
+        if (expanded) {
+          body = Row(
+            children: [
+              Expanded(child: mainCanvas),
+              if (_inspectorVisible)
+                _buildInspectorPanel(context, colors, roll),
+            ],
+          );
+        } else if (compact) {
+          body = mainCanvas;
+        } else {
+          body = Stack(
+            children: [
+              Positioned.fill(child: mainCanvas),
+              if (_drawerOpen)
+                Positioned.fill(
+                  child: _buildMediumDrawerOverlay(context, colors, roll),
+                ),
+            ],
+          );
+        }
 
         return Scaffold(
           backgroundColor: colors.bg,
           appBar: AppBar(
             backgroundColor: colors.bg,
-            title: Text(roll.filmStock, style: TextStyle(color: colors.textPrimary)),
+            surfaceTintColor: Colors.transparent,
+            toolbarHeight: compact ? 56 : 48,
+            title: Text(
+              roll.filmStock,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.lg(desktop: !compact, color: colors.textPrimary),
+            ),
             actions: [
               IconButton(
-                icon: const Icon(Icons.edit_outlined),
+                tooltip: expanded
+                    ? (_inspectorVisible ? '隐藏胶卷信息' : '显示胶卷信息')
+                    : '查看胶卷信息',
+                onPressed: () {
+                  if (expanded) {
+                    setState(() => _inspectorVisible = !_inspectorVisible);
+                  } else if (compact) {
+                    _showCompactInfoSheet(context, roll);
+                  } else {
+                    setState(() => _drawerOpen = !_drawerOpen);
+                  }
+                },
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(44),
+                  maximumSize: const Size.square(44),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: Icon(
+                  Icons.info_outline,
+                  size: 20,
+                  color: expanded && _inspectorVisible
+                      ? colors.accentText
+                      : colors.textPrimary,
+                ),
+              ),
+              IconButton(
                 tooltip: '编辑胶卷档案',
                 onPressed: () => NewRollSheet.show(context, roll: roll),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(44),
+                  maximumSize: const Size.square(44),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: Icon(Icons.edit_outlined, size: 20, color: colors.textPrimary),
               ),
+              const SizedBox(width: AppSpacing.xs),
             ],
           ),
-          body: CustomScrollView(
-            slivers: [
-              // 胶卷头部档案卡
-              SliverToBoxAdapter(
+          body: body,
+        );
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 主画布：照片网格（expanded 200 / medium 180 / compact 120，4:5，间距 8 / 4）
+  // ---------------------------------------------------------------------------
+
+  Widget _buildMainCanvas(
+    BuildContext context,
+    VaultProvider provider,
+    FilmRoll roll,
+    List<FilmPhoto> photos, {
+    required bool compact,
+    required bool expanded,
+    required double hPad,
+  }) {
+    final colors = AppTheme.of(context);
+    final spacing = compact ? 4.0 : 8.0;
+    final maxExtent = expanded ? 200.0 : (compact ? 120.0 : 180.0);
+    final brandTextColor = colors.brandTextColorForStock(roll.filmStock);
+
+    return CustomScrollView(
+      slivers: [
+        if (compact)
+          SliverToBoxAdapter(
+            child: _buildCompactHeader(context, colors, roll, brandTextColor, hPad),
+          ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              hPad,
+              compact ? AppSpacing.sm : AppSpacing.md,
+              hPad,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.grid_view_outlined,
+                  size: 16,
+                  color: colors.textSecondary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  '底片夹',
+                  style: AppType.lg(desktop: !compact, color: colors.textPrimary),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  '${photos.length} 张',
+                  style: AppType.monoSm(color: colors.textMuted),
+                ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: () {
+                    ImportSourceDialog.show(context: context, roll: roll);
+                  },
+                  icon: Icon(Icons.add, size: 16, color: colors.accentText),
+                  label: Text(
+                    '导入更多',
+                    style: AppType.sm(
+                      desktop: !compact,
+                      color: colors.accentText,
+                      fontWeight: AppType.wMedium,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    minimumSize: Size(compact ? 48 : 0, compact ? 48 : 32),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                    ),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.smAll,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (photos.isEmpty)
+          SliverToBoxAdapter(
+            child: _buildEmptyPhotos(
+              context,
+              colors,
+              roll,
+              compact: compact,
+              hPad: hPad,
+            ),
+          )
+        else
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: hPad),
+            sliver: SliverGrid(
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: maxExtent,
+                mainAxisSpacing: spacing,
+                crossAxisSpacing: spacing,
+                childAspectRatio: 0.8,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => _buildPhotoTile(
+                  context,
+                  provider,
+                  roll,
+                  photos[index],
+                  compact: compact,
+                ),
+                childCount: photos.length,
+              ),
+            ),
+          ),
+        SliverToBoxAdapter(
+          child: SizedBox(height: compact ? AppSpacing.xl : AppSpacing.xxl),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCompactHeader(
+    BuildContext context,
+    AppColors colors,
+    FilmRoll roll,
+    Color brandTextColor,
+    double hPad,
+  ) {
+    final coverPath = roll.coverPhotoPath;
+    final hasCover = coverPath != null && coverPath.isNotEmpty;
+    final coverPhoto = hasCover
+        ? roll.photos.where((p) => p.filePath == coverPath).firstOrNull
+        : null;
+    final dateStr = DateFormat('yyyy-MM-dd').format(roll.startDate);
+    final statusLine = '${roll.status.label} · ${roll.photoCount}/${roll.format.defaultFrames} 张';
+    final metaParts = <String>[
+      dateStr,
+      if (roll.cameraModel.trim().isNotEmpty) roll.cameraModel.trim(),
+    ];
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.bg,
+        border: Border(
+          bottom: BorderSide(color: colors.border, width: AppStroke.hairline),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          ClipRRect(
+            borderRadius: AppRadius.smAll,
+            child: SizedBox(
+              width: 96,
+              height: 72,
+              child: hasCover
+                  ? FilmImage(
+                      path: coverPath,
+                      fit: BoxFit.cover,
+                      cacheWidth: 300,
+                      quarterTurns: coverPhoto?.rotation ?? 0,
+                    )
+                  : Container(
+                      color: colors.surfaceVariant,
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.photo_camera_outlined,
+                        size: 28,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        roll.filmStock,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.lg(color: colors.textPrimary),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    _buildFormatBadge(
+                      colors,
+                      roll.format.displayName,
+                      brandTextColor,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: brandTextColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        statusLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.monoSm(color: colors.textSecondary),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  metaParts.join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.monoSm(color: colors.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFormatBadge(AppColors colors, String label, Color brandColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: brandColor.withValues(alpha: 0.14),
+        borderRadius: AppRadius.xsAll,
+        border: Border.all(
+          color: brandColor.withValues(alpha: 0.4),
+          width: AppStroke.hairline,
+        ),
+      ),
+      child: Text(
+        label,
+        style: AppType.monoXs(color: brandColor, fontWeight: AppType.wMedium),
+      ),
+    );
+  }
+
+  Widget _buildEmptyPhotos(
+    BuildContext context,
+    AppColors colors,
+    FilmRoll roll, {
+    required bool compact,
+    required double hPad,
+  }) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 48),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.photo_library_outlined,
+              size: 32,
+              color: colors.textSecondary,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              '这一卷还没有导入任何照片',
+              textAlign: TextAlign.center,
+              style: AppType.base(
+                desktop: !compact,
+                color: colors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            ElevatedButton.icon(
+              onPressed: () {
+                ImportSourceDialog.show(context: context, roll: roll);
+              },
+              icon: Icon(Icons.add, size: 16, color: colors.onAccent),
+              label: const Text('立即导入底片照片'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colors.accent,
+                foregroundColor: colors.onAccent,
+                elevation: 0,
+                minimumSize: Size(0, compact ? AppBreakpoints.minTouch : 36),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                textStyle: AppType.base(
+                  color: colors.onAccent,
+                ).copyWith(fontWeight: AppType.wMedium),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhotoTile(
+    BuildContext context,
+    VaultProvider provider,
+    FilmRoll roll,
+    FilmPhoto photo, {
+    required bool compact,
+  }) {
+    final colors = AppTheme.of(context);
+    final isCover = roll.coverPhotoPath == photo.filePath;
+    final selected = isCover || _selectedPhotoId == photo.id;
+    final frameStr = '#${photo.frameNumber.toString().padLeft(2, '0')}';
+    Offset tapPosition = Offset.zero;
+
+    return InkWell(
+      onTapDown: (details) => tapPosition = details.globalPosition,
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => PhotoViewerScreen(roll: roll, photo: photo),
+          ),
+        );
+      },
+      onSecondaryTapDown: (details) {
+        _showPhotoContextMenu(
+          context: context,
+          globalPosition: details.globalPosition,
+          roll: roll,
+          photo: photo,
+          isCover: isCover,
+          compact: compact,
+        );
+      },
+      onLongPress: () {
+        _showPhotoContextMenu(
+          context: context,
+          globalPosition: tapPosition,
+          roll: roll,
+          photo: photo,
+          isCover: isCover,
+          compact: compact,
+        );
+      },
+      borderRadius: AppRadius.smAll,
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: AppRadius.smAll,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            FilmImage(
+              path: photo.filePath,
+              fit: BoxFit.cover,
+              cacheWidth: 400,
+              quarterTurns: photo.rotation,
+            ),
+            // 帧号角标（左下）
+            Positioned(
+              left: 6,
+              bottom: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  borderRadius: AppRadius.xsAll,
+                ),
+                child: Text(
+                  frameStr,
+                  style: AppType.monoXs(color: _badgeTextColor),
+                ),
+              ),
+            ),
+            if (isCover)
+              Positioned(
+                top: 6,
+                right: 6,
                 child: Container(
-                  margin: const EdgeInsets.all(AppSpacing.lg),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
-                    color: colors.surface,
-                    borderRadius: AppRadius.xlAll,
+                    color: colors.accent,
+                    borderRadius: AppRadius.xsAll,
                   ),
-                  foregroundDecoration: BoxDecoration(
-                    borderRadius: AppRadius.xlAll,
-                    border: Border.all(color: colors.border, width: 1.0),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(height: 5, color: brandColor),
-                      const FilmSprocketBar(holeCount: 16, height: 12),
-                      Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    roll.filmStock,
-                                    style: TextStyle(
-                                      fontSize: AppFontSize.title,
-                                      fontWeight: FontWeight.bold,
-                                      color: colors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.sm + 2,
-                                    vertical: AppSpacing.xs,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: brandTextColor.withValues(alpha: 0.12),
-                                    borderRadius: AppRadius.smAll,
-                                    border: Border.all(color: brandTextColor.withValues(alpha: 0.4)),
-                                  ),
-                                  child: Text(
-                                    roll.format.displayName,
-                                    style: TextStyle(
-                                      color: brandTextColor,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: AppFontSize.caption,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            _buildInfoRow(colors, Icons.camera_alt_outlined, '使用相机', roll.cameraModel),
-                            const SizedBox(height: AppSpacing.xs + 2),
-                            _buildInfoRow(colors, Icons.calendar_today_outlined, '开始拍摄', dateStr),
-                            if (roll.endLocation.isNotEmpty) ...[
-                              const SizedBox(height: AppSpacing.xs + 2),
-                              _buildInfoRow(colors, Icons.place_outlined, '拍摄地点', roll.endLocation),
-                            ],
-                            if (roll.scanner.isNotEmpty) ...[
-                              const SizedBox(height: AppSpacing.xs + 2),
-                              _buildInfoRow(colors, Icons.scanner_outlined, '扫描仪', roll.scanner),
-                            ],
-                            if (roll.filmLab.isNotEmpty) ...[
-                              const SizedBox(height: AppSpacing.xs + 2),
-                              _buildInfoRow(colors, Icons.storefront_outlined, '冲洗暗房', roll.filmLab),
-                            ],
-                            if (roll.notes.isNotEmpty) ...[
-                              const SizedBox(height: AppSpacing.sm),
-                              Divider(color: colors.border, height: AppSpacing.lg),
-                              Text(
-                                '备注: ${roll.notes}',
-                                style: TextStyle(
-                                  color: colors.textSecondary,
-                                  fontSize: AppFontSize.body,
-                                  fontStyle: FontStyle.italic,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const FilmSprocketBar(holeCount: 16, height: 12),
-                    ],
+                  child: Text(
+                    '封面',
+                    style: AppType.monoXs(color: colors.onAccent),
                   ),
                 ),
               ),
-
-              // 底片列表标题与统计
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xl,
-                    vertical: AppSpacing.sm,
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.grid_view_rounded, size: 18, color: AppTheme.amberGold),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        '底片夹 (${roll.photos.length} 张)',
-                        style: TextStyle(
-                          fontSize: AppFontSize.title,
-                          fontWeight: FontWeight.bold,
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                      const Spacer(),
-                      TextButton.icon(
-                        onPressed: () {
-                          ImportSourceDialog.show(context: context, roll: roll);
-                        },
-                        icon: Icon(Icons.add, size: 16, color: colors.accentText),
-                        label: Text(
-                          '导入更多',
-                          style: TextStyle(color: colors.accentText, fontSize: AppFontSize.body),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // 照片列表或空状态
-              if (roll.photos.isEmpty)
-                SliverToBoxAdapter(
-                  child: Container(
-                    margin: const EdgeInsets.all(AppSpacing.xl),
-                    padding: const EdgeInsets.symmetric(vertical: 40),
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      borderRadius: AppRadius.lgAll,
-                      border: Border.all(color: colors.border),
-                    ),
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.photo_library_outlined, size: 48, color: colors.textMuted),
-                          const SizedBox(height: AppSpacing.md),
-                          Text(
-                            '这一卷还没有导入任何照片',
-                            style: TextStyle(color: colors.textSecondary, fontSize: AppFontSize.section),
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          ElevatedButton.icon(
-                            onPressed: () {
-                              ImportSourceDialog.show(context: context, roll: roll);
-                            },
-                            icon: const Icon(Icons.add_photo_alternate, size: 18),
-                            label: const Text('立即导入底片照片'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.sm,
-                  ),
-                  sliver: SliverGrid(
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 180,
-                      mainAxisSpacing: AppSpacing.md,
-                      crossAxisSpacing: AppSpacing.md,
-                      childAspectRatio: 0.8,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final photo = photos[index];
-                        final isCover = roll.coverPhotoPath == photo.filePath;
-                        Offset tapPosition = Offset.zero;
-
-                        return InkWell(
-                          onTapDown: (details) => tapPosition = details.globalPosition,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => PhotoViewerScreen(roll: roll, photo: photo),
-                              ),
-                            );
-                          },
-                          onSecondaryTapDown: (details) {
-                            _showPhotoContextMenu(
-                              context: context,
-                              globalPosition: details.globalPosition,
-                              roll: roll,
-                              photo: photo,
-                              isCover: isCover,
-                            );
-                          },
-                          onLongPress: () {
-                            _showPhotoContextMenu(
-                              context: context,
-                              globalPosition: tapPosition,
-                              roll: roll,
-                              photo: photo,
-                              isCover: isCover,
-                            );
-                          },
-                          borderRadius: AppRadius.lgAll,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: colors.surface,
-                              borderRadius: AppRadius.lgAll,
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                FilmImage(
-                                  path: photo.filePath,
-                                  fit: BoxFit.cover,
-                                  cacheWidth: 400,
-                                  quarterTurns: photo.rotation,
-                                ),
-                                // 帧号指示徽标
-                                Positioned(
-                                  top: AppSpacing.sm,
-                                  left: AppSpacing.sm,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.sm,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.75),
-                                      borderRadius: AppRadius.smAll,
-                                    ),
-                                    child: Text(
-                                      '#${photo.frameNumber.toString().padLeft(2, '0')}',
-                                      style: const TextStyle(
-                                        color: AppTheme.amberGold,
-                                        fontSize: AppFontSize.badge,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                if (isCover)
-                                  Positioned(
-                                    top: AppSpacing.sm,
-                                    right: AppSpacing.sm,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.sm,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppTheme.amberGold,
-                                        borderRadius: AppRadius.smAll,
-                                      ),
-                                      child: const Text(
-                                        '封面',
-                                        style: TextStyle(
-                                          color: Colors.black,
-                                          fontSize: AppFontSize.badge,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                // 顶层边框覆盖层：确保封面琥珀色高亮边框和四角圆弧 100% 完整显示，不被底片照片遮盖导致圆角缺失
-                                Positioned.fill(
-                                  child: IgnorePointer(
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        borderRadius: AppRadius.lgAll,
-                                        border: Border.all(
-                                          color: isCover ? AppTheme.amberGold : colors.border,
-                                          width: isCover ? 2.0 : 1.0,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                      childCount: photos.length,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: AppRadius.smAll,
+                    border: Border.all(
+                      color: selected ? colors.accent : colors.border,
+                      width: selected
+                          ? AppStroke.selectStroke
+                          : AppStroke.hairline,
                     ),
                   ),
                 ),
-
-              const SliverToBoxAdapter(
-                child: SizedBox(height: 40),
               ),
-            ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 卷信息检查器（expanded 内联 280 / medium 滑出抽屉 300 / compact BottomSheet）
+  // ---------------------------------------------------------------------------
+
+  Widget _buildInspectorRow(
+    AppColors colors,
+    String label,
+    String value, {
+    required bool desktop,
+  }) {
+    return SizedBox(
+      height: 26,
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: AppType.xs(desktop: desktop, color: colors.textSecondary),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.monoSm(color: colors.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInspectorContent(
+    AppColors colors,
+    FilmRoll roll, {
+    required bool desktop,
+  }) {
+    final rows = <(String, String)>[
+      ('胶卷型号', roll.filmStock),
+      ('画幅规格', roll.format.displayName),
+      ('使用相机', roll.cameraModel.trim().isEmpty ? '—' : roll.cameraModel.trim()),
+      ('开始拍摄', DateFormat('yyyy-MM-dd').format(roll.startDate)),
+      ('拍摄地点', roll.endLocation.trim().isEmpty ? '—' : roll.endLocation.trim()),
+      ('扫描仪', roll.scanner.trim().isEmpty ? '—' : roll.scanner.trim()),
+      ('冲洗暗房', roll.filmLab.trim().isEmpty ? '—' : roll.filmLab.trim()),
+      ('底片张数', '${roll.photoCount} / ${roll.format.defaultFrames}'),
+      ('状态', roll.status.label),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final row in rows)
+          _buildInspectorRow(colors, row.$1, row.$2, desktop: desktop),
+        if (roll.notes.trim().isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Divider(height: 1, thickness: 1, color: colors.border),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            '备注',
+            style: AppType.xs(desktop: desktop, color: colors.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            roll.notes.trim(),
+            style: AppType.sm(
+              desktop: desktop,
+              color: colors.textSecondary,
+            ).copyWith(height: 1.5),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildInspectorPanel(
+    BuildContext context,
+    AppColors colors,
+    FilmRoll roll,
+  ) {
+    return Container(
+      width: 280,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(
+          left: BorderSide(color: colors.border, width: AppStroke.hairline),
+        ),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.xxl,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '胶卷信息',
+              style: AppType.base(desktop: true, color: colors.textPrimary)
+                  .copyWith(fontWeight: AppType.wSemiBold),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Divider(height: 1, thickness: 1, color: colors.border),
+            const SizedBox(height: AppSpacing.sm),
+            _buildInspectorContent(colors, roll, desktop: true),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMediumDrawerOverlay(
+    BuildContext context,
+    AppColors colors,
+    FilmRoll roll,
+  ) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _drawerOpen = false),
+            child: ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Container(
+            width: 300,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              color: colors.surfaceElevated,
+              border: Border(
+                left: BorderSide(
+                  color: colors.borderStrong,
+                  width: AppStroke.hairline,
+                ),
+              ),
+              boxShadow: [colors.shadowFloat],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                      AppSpacing.xs,
+                      AppSpacing.sm,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '胶卷信息',
+                            style: AppType.base(
+                              desktop: true,
+                              color: colors.textPrimary,
+                            ).copyWith(fontWeight: AppType.wSemiBold),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '关闭胶卷信息',
+                          onPressed: () => setState(() => _drawerOpen = false),
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size.square(
+                              AppBreakpoints.minTouch,
+                            ),
+                            maximumSize: const Size.square(
+                              AppBreakpoints.minTouch,
+                            ),
+                            padding: EdgeInsets.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: Icon(
+                            Icons.close,
+                            size: 18,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, thickness: 1, color: colors.border),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: _buildInspectorContent(colors, roll, desktop: true),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showCompactInfoSheet(BuildContext context, FilmRoll roll) {
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      isScrollControlled: true,
+      builder: (ctx) {
+        final colors = AppTheme.of(ctx);
+        return Container(
+          decoration: BoxDecoration(
+            color: colors.surfaceElevated,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadius.sheetTop),
+            ),
+            border: Border(
+              top: BorderSide(
+                color: colors.borderStrong,
+                width: AppStroke.hairline,
+              ),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: screenHeight * 0.72),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.sm,
+                      ),
+                      width: 32,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: colors.borderStrong,
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                    ),
+                    child: Text(
+                      '胶卷信息',
+                      style: AppType.lg(color: colors.textPrimary),
+                    ),
+                  ),
+                  Divider(height: 1, thickness: 1, color: colors.border),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.md,
+                        AppSpacing.lg,
+                        AppSpacing.lg,
+                      ),
+                      child: _buildInspectorContent(
+                        colors,
+                        roll,
+                        desktop: false,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _buildInfoRow(AppColors colors, IconData icon, String label, String value) {
-    return Row(
-      children: [
-        Icon(icon, size: 14, color: colors.textMuted),
-        const SizedBox(width: 6),
-        Text(
-          '$label: ',
-          style: TextStyle(fontSize: 12, color: colors.textMuted),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: TextStyle(fontSize: 12, color: colors.textSecondary),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+  // ---------------------------------------------------------------------------
+  // 右键 / 长按菜单（圆角 6、1px borderStrong、shadowFloat、项高 32 / 48）
+  // ---------------------------------------------------------------------------
+
+  Widget _buildContextMenuItem(
+    BuildContext dialogCtx,
+    AppColors colors, {
+    required IconData icon,
+    required String label,
+    required Color iconColor,
+    required Color textColor,
+    required bool enabled,
+    required double height,
+    required String value,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: enabled ? () => Navigator.of(dialogCtx).pop(value) : null,
+        hoverColor: colors.isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : Colors.black.withValues(alpha: 0.04),
+        child: SizedBox(
+          height: height,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: iconColor),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.base(color: textColor)
+                        .copyWith(fontWeight: AppType.wMedium),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ],
+      ),
     );
   }
 
-  /// 弹出底片右键/长按快捷操作菜单
-  void _showPhotoContextMenu({
+  Future<void> _showPhotoContextMenu({
     required BuildContext context,
     required Offset globalPosition,
     required FilmRoll roll,
     required FilmPhoto photo,
     required bool isCover,
+    required bool compact,
   }) async {
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
-    if (overlay == null) return;
+    final overlaySize = overlay?.size ?? MediaQuery.sizeOf(context);
+    const menuWidth = 208.0;
+    final itemHeight = compact ? AppBreakpoints.minTouch : 32.0;
+    final menuHeight = AppSpacing.xs * 2 + itemHeight * 3 + 9 + 2;
 
-    Offset targetPosition = globalPosition;
-    if (targetPosition == Offset.zero) {
-      final itemBox = context.findRenderObject() as RenderBox?;
-      if (itemBox != null) {
-        targetPosition = itemBox.localToGlobal(itemBox.size.center(Offset.zero));
-      }
+    Offset target = globalPosition;
+    if (target == Offset.zero) {
+      target = Offset(overlaySize.width / 2, overlaySize.height / 2);
     }
+    final maxLeft = (overlaySize.width - menuWidth - 8).clamp(8.0, double.infinity);
+    final left = target.dx < 8.0 ? 8.0 : (target.dx > maxLeft ? maxLeft : target.dx);
+    final maxTop = (overlaySize.height - menuHeight - 8).clamp(8.0, double.infinity);
+    final top = target.dy < 8.0 ? 8.0 : (target.dy > maxTop ? maxTop : target.dy);
 
-    final position = RelativeRect.fromRect(
-      Rect.fromPoints(targetPosition, targetPosition),
-      Offset.zero & overlay.size,
-    );
+    setState(() => _selectedPhotoId = photo.id);
 
-    final colors = AppTheme.of(context);
-    final selected = await showMenu<String>(
+    final selected = await showGeneralDialog<String>(
       context: context,
-      position: position,
-      color: colors.surfaceVariant,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.lgAll,
-        side: BorderSide(color: colors.border),
-      ),
-      elevation: 8,
-      items: [
-        PopupMenuItem<String>(
-          value: 'set_cover',
-          enabled: !isCover,
-          child: Row(
+      barrierDismissible: true,
+      barrierLabel: '关闭底片操作菜单',
+      barrierColor: Colors.transparent,
+      transitionDuration: AppMotion.micro,
+      transitionBuilder: (context, animation, secondaryAnimation, child) =>
+          FadeTransition(opacity: animation, child: child),
+      pageBuilder: (ctx, animation, secondaryAnimation) {
+        final colors = AppTheme.of(ctx);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.of(ctx).pop(),
+          onSecondaryTapDown: (_) => Navigator.of(ctx).pop(),
+          child: Stack(
             children: [
-              Icon(
-                isCover ? Icons.bookmark : Icons.bookmark_add_outlined,
-                size: 18,
-                color: AppTheme.amberGold,
-              ),
-              const SizedBox(width: 10),
-              Text(
-                isCover ? '已是胶卷封面' : '设为胶卷封面',
-                style: TextStyle(
-                  color: isCover ? AppTheme.amberGold : colors.textPrimary,
-                  fontSize: 13,
-                  fontWeight: isCover ? FontWeight.bold : FontWeight.normal,
+              Positioned(
+                left: left,
+                top: top,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Container(
+                    width: menuWidth,
+                    decoration: BoxDecoration(
+                      color: colors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(
+                        color: colors.borderStrong,
+                        width: AppStroke.hairline,
+                      ),
+                      boxShadow: [colors.shadowFloat],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildContextMenuItem(
+                            ctx,
+                            colors,
+                            icon: isCover
+                                ? Icons.bookmark
+                                : Icons.bookmark_add_outlined,
+                            label: isCover ? '已是胶卷封面' : '设为胶卷封面',
+                            iconColor:
+                                isCover ? colors.textMuted : colors.accentText,
+                            textColor:
+                                isCover ? colors.textMuted : colors.textPrimary,
+                            enabled: !isCover,
+                            height: itemHeight,
+                            value: 'set_cover',
+                          ),
+                          Container(
+                            height: 1,
+                            margin: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.xs,
+                            ),
+                            color: colors.border,
+                          ),
+                          _buildContextMenuItem(
+                            ctx,
+                            colors,
+                            icon: Icons.fullscreen_outlined,
+                            label: '全屏查看底片',
+                            iconColor: colors.textSecondary,
+                            textColor: colors.textPrimary,
+                            enabled: true,
+                            height: itemHeight,
+                            value: 'view',
+                          ),
+                          _buildContextMenuItem(
+                            ctx,
+                            colors,
+                            icon: Icons.delete_outline,
+                            label: '删除此底片',
+                            iconColor: colors.danger,
+                            textColor: colors.danger,
+                            enabled: true,
+                            height: itemHeight,
+                            value: 'delete',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-        ),
-        const PopupMenuDivider(height: 8),
-        PopupMenuItem<String>(
-          value: 'view',
-          child: Row(
-            children: [
-              Icon(Icons.fullscreen_outlined, size: 18, color: colors.textSecondary),
-              const SizedBox(width: 10),
-              Text('全屏查看底片', style: TextStyle(color: colors.textPrimary, fontSize: 13)),
-            ],
-          ),
-        ),
-        const PopupMenuItem<String>(
-          value: 'delete',
-          child: Row(
-            children: [
-              Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
-              SizedBox(width: 10),
-              Text('删除此底片', style: TextStyle(color: Colors.redAccent, fontSize: 13)),
-            ],
-          ),
-        ),
-      ],
+        );
+      },
     );
 
-    if (!context.mounted || selected == null) return;
+    if (!mounted) return;
+    setState(() => _selectedPhotoId = null);
+    if (selected == null || !context.mounted) return;
 
     final provider = context.read<VaultProvider>();
+    final frameStr = '#${photo.frameNumber.toString().padLeft(2, '0')}';
     if (selected == 'set_cover') {
       try {
         await provider.setCoverPhoto(rollId: roll.id, photoPath: photo.filePath);
         if (context.mounted) {
-          final innerColors = AppTheme.of(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: innerColors.surfaceVariant,
-              content: Row(
-                children: [
-                  Icon(Icons.check_circle, color: innerColors.accentText, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '已将 #${photo.frameNumber.toString().padLeft(2, '0')} 设为胶卷封面，将在主页卡片呈现',
-                      style: TextStyle(color: innerColors.textPrimary),
-                    ),
-                  ),
-                ],
-              ),
-              duration: const Duration(seconds: 2),
-            ),
+          _showSnack(
+            context,
+            message: '已将 $frameStr 设为胶卷封面，将在主页卡片呈现',
+            duration: const Duration(seconds: 2),
           );
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: Colors.redAccent,
-              content: Text('设置封面失败: $e'),
-            ),
-          );
+          _showSnack(context, message: '设置封面失败: $e', isError: true);
         }
       }
     } else if (selected == 'view') {
@@ -508,66 +1065,216 @@ class RollDetailScreen extends StatelessWidget {
     }
   }
 
-  void _confirmDeletePhoto(
+  // ---------------------------------------------------------------------------
+  // 删除确认弹窗与 SnackBar
+  // ---------------------------------------------------------------------------
+
+  Future<void> _confirmDeletePhoto(
     BuildContext context,
     VaultProvider provider,
     FilmRoll roll,
     FilmPhoto photo,
-  ) {
-    final colors = AppTheme.of(context);
-    showDialog(
+  ) async {
+    final compact =
+        MediaQuery.sizeOf(context).width < AppBreakpoints.compactMax;
+    final buttonHeight = compact ? AppBreakpoints.minTouch : 32.0;
+    final frameStr = '#${photo.frameNumber.toString().padLeft(2, '0')}';
+
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
-        title: Text('确认删除此底片？', style: TextStyle(color: colors.textPrimary)),
-        content: Text(
-          '将从本卷中删除 #${photo.frameNumber.toString().padLeft(2, '0')} 底片。\n此操作不可撤销。',
-          style: TextStyle(color: colors.textSecondary, fontSize: 13, height: 1.5),
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.lgAll,
-          side: BorderSide(color: colors.border),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('取消', style: TextStyle(color: colors.textMuted)),
+      builder: (ctx) {
+        final colors = AppTheme.of(ctx);
+        final dangerFg =
+            colors.isDark ? const Color(0xFF111112) : const Color(0xFFFFFFFF);
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xl,
+            vertical: AppSpacing.xl,
           ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              try {
-                await provider.deletePhoto(rollId: roll.id, photoId: photo.id);
-                if (context.mounted) {
-                  final innerColors = AppTheme.of(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: innerColors.surfaceVariant,
-                      content: Text(
-                        '已删除底片 #${photo.frameNumber.toString().padLeft(2, '0')}',
-                        style: TextStyle(color: innerColors.textPrimary),
-                      ),
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: Colors.redAccent,
-                      content: Text('删除底片失败: $e'),
-                    ),
-                  );
-                }
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: compact ? double.infinity : 360,
             ),
-            child: const Text('删除'),
+            child: Container(
+              decoration: BoxDecoration(
+                color: colors.surfaceElevated,
+                borderRadius: AppRadius.lgAll,
+                border: Border.all(
+                  color: colors.borderStrong,
+                  width: AppStroke.hairline,
+                ),
+                boxShadow: [colors.shadowFloat],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Material(
+                type: MaterialType.transparency,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.delete_outline, size: 20, color: colors.danger),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              '确认删除此底片？',
+                              style: AppType.lg(color: colors.textPrimary),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text.rich(
+                        TextSpan(
+                          style: AppType.base(color: colors.textSecondary)
+                              .copyWith(height: 1.5),
+                          children: [
+                            const TextSpan(text: '将从本卷中删除 '),
+                            TextSpan(
+                              text: frameStr,
+                              style: AppType.monoBase(
+                                color: colors.textPrimary,
+                                fontWeight: AppType.wMedium,
+                              ),
+                            ),
+                            const TextSpan(text: ' 底片。\n此操作不可撤销。'),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: colors.textPrimary,
+                              minimumSize: Size(0, buttonHeight),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                              ),
+                              side: BorderSide(
+                                color: colors.borderStrong,
+                                width: AppStroke.hairline,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: AppRadius.smAll,
+                              ),
+                            ),
+                            child: Text(
+                              '取消',
+                              style: AppType.base(color: colors.textPrimary)
+                                  .copyWith(fontWeight: AppType.wMedium),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          ElevatedButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: colors.danger,
+                              foregroundColor: dangerFg,
+                              elevation: 0,
+                              minimumSize: Size(0, buttonHeight),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: AppRadius.smAll,
+                              ),
+                            ),
+                            child: Text(
+                              '删除',
+                              style: AppType.base(color: dangerFg)
+                                  .copyWith(fontWeight: AppType.wMedium),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-        ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await provider.deletePhoto(rollId: roll.id, photoId: photo.id);
+      if (context.mounted) {
+        _showSnack(
+          context,
+          message: '已删除底片 $frameStr',
+          duration: const Duration(seconds: 2),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        _showSnack(context, message: '删除底片失败: $e', isError: true);
+      }
+    }
+  }
+
+  void _showSnack(
+    BuildContext context, {
+    required String message,
+    bool isError = false,
+    Duration duration = const Duration(seconds: 3),
+  }) {
+    final colors = AppTheme.of(context);
+    final barColor = isError ? colors.danger : colors.accent;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: colors.surfaceElevated,
+        elevation: 0,
+        behavior: SnackBarBehavior.floating,
+        duration: duration,
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: BorderSide(
+            color: colors.borderStrong,
+            width: AppStroke.hairline,
+          ),
+        ),
+        content: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.md,
+          ),
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: barColor, width: 2),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                isError ? Icons.error_outline : Icons.check_circle_outline,
+                size: 16,
+                color: barColor,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  message,
+                  style: AppType.base(color: colors.textPrimary),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

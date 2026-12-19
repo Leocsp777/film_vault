@@ -203,11 +203,15 @@ void main() {
     // captureDate 为空时明确显示「导入时间」且底栏展示冲洗店标签
     expect(find.textContaining('导入时间:'), findsOneWidget);
     expect(find.text('菲林暗房冲扫'), findsOneWidget);
-    // 左右旋转按钮图标尺寸和颜色对称
+    // 移动端封面/旋转/还原操作收进顶栏 ⋯ 菜单，展开后左右旋转图标尺寸和颜色对称
+    await tester.tap(find.byTooltip('更多操作'));
+    await tester.pumpAndSettle();
     final leftIcon = tester.widget<Icon>(find.byIcon(Icons.rotate_left_rounded));
     final rightIcon = tester.widget<Icon>(find.byIcon(Icons.rotate_right_rounded));
     expect(leftIcon.size, equals(rightIcon.size));
     expect(leftIcon.color, equals(rightIcon.color));
+    await tester.tapAt(const Offset(8, 300));
+    await tester.pumpAndSettle();
     // 校验内部已锁定为深色主题
     final scaffoldCtx = tester.element(find.byType(Scaffold));
     expect(Theme.of(scaffoldCtx).brightness, equals(Brightness.dark));
@@ -322,7 +326,7 @@ void main() {
     expect(appThemeBuilds, equals(2));
   });
 
-  testWidgets('HomeScreen mobile uses FAB, removes secondary icon, and filters by status and search', (tester) async {
+  testWidgets('HomeScreen mobile uses bottom nav and top-bar create button, filters by status and search', (tester) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -378,11 +382,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    // 窄屏下创建入口下沉为 FAB
-    expect(find.byType(FloatingActionButton), findsOneWidget);
-    expect(find.descendant(of: find.byType(FloatingActionButton), matching: find.text('打开新卷')), findsOneWidget);
-    // 顶栏移除了语义模糊的副创建按钮
-    expect(find.descendant(of: find.byType(AppBar), matching: find.byIcon(Icons.add_a_photo)), findsNothing);
+    // 窄屏下取消 FAB，创建入口上移至顶栏图标按钮（底部 3 项导航栏替代悬浮按钮）
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byTooltip('打开新卷'), findsOneWidget);
+    // 顶栏不再出现语义模糊的副创建按钮图标
+    expect(find.byIcon(Icons.add_a_photo), findsNothing);
 
     // 初始两卷均可见；窄屏下分段控件不显示数量，仅在下方汇总行显示总卷数
     final segmentedFinder = find.byKey(const ValueKey('roll_status_segmented_control'));
@@ -551,7 +555,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byTooltip('打开新卷'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
