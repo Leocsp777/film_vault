@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_theme.dart';
 import '../utils/image_provider_stub.dart'
     if (dart.library.io) '../utils/image_provider_io.dart'
@@ -29,25 +30,25 @@ class FilmImage extends StatelessWidget {
 
   /// 凹槽底占位：错误态为 24px 线性图标 +「无法读取」，加载态为低对比静态骨架
   Widget _buildPlaceholder(
-    AppColors colors, {
+    FilmVaultTokens tokens, {
     required bool loading,
     String? label,
   }) {
     return Container(
       width: width,
       height: height,
-      color: colors.surfaceVariant,
+      color: tokens.bgSurfaceSubtle,
       alignment: Alignment.center,
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.sm),
+          padding: const EdgeInsets.all(FilmVaultSpacing.x8),
           child: loading
               ? Container(
                   width: 24,
                   height: 2,
                   decoration: BoxDecoration(
-                    color: colors.borderStrong,
+                    color: tokens.borderDefault,
                     borderRadius: BorderRadius.circular(1),
                   ),
                 )
@@ -57,11 +58,15 @@ class FilmImage extends StatelessWidget {
                     Icon(
                       Icons.broken_image_outlined,
                       size: 24,
-                      color: colors.textMuted,
+                      color: tokens.textTertiary,
                     ),
                     if (label != null) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(label, style: AppType.xs(color: colors.textMuted)),
+                      const SizedBox(height: FilmVaultSpacing.x4),
+                      Text(
+                        label,
+                        style: FilmVaultType.caption(color: tokens.textTertiary)
+                            .copyWith(fontSize: 11.5),
+                      ),
                     ],
                   ],
                 ),
@@ -72,9 +77,9 @@ class FilmImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppTheme.of(context);
+    final tokens = FilmVaultTokens.of(context);
     if (path.isEmpty) {
-      return _buildPlaceholder(colors, loading: false, label: '无法读取');
+      return _buildPlaceholder(tokens, loading: false, label: '无法读取');
     }
 
     final baseProvider = getFilmImageProvider(path);
@@ -92,12 +97,12 @@ class FilmImage extends StatelessWidget {
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
         if (wasSynchronouslyLoaded) return child;
         if (frame == null) {
-          return _buildPlaceholder(colors, loading: true);
+          return _buildPlaceholder(tokens, loading: true);
         }
         return child;
       },
       errorBuilder: (context, error, stackTrace) {
-        return _buildPlaceholder(colors, loading: false, label: '无法读取');
+        return _buildPlaceholder(tokens, loading: false, label: '无法读取');
       },
     );
 

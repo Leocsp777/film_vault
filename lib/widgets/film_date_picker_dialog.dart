@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_theme.dart';
 
 enum _PickerMode { day, month, year }
 
+/// 自定义胶卷日期选择器，全量使用 [FilmVaultTokens]：
+/// - 宽屏（>=720px）：双栏（左侧日期预览 + 右侧日历）
+/// - 移动端（<720px）：单列紧凑布局（触控热区 >=44dp，无溢出）
+/// - 光学钴蓝选中态与今日描边，日期数字开启等宽 `tabularFigures`
 class FilmDatePickerDialog extends StatefulWidget {
   final DateTime initialDate;
   final DateTime firstDate;
@@ -23,6 +28,7 @@ class FilmDatePickerDialog extends StatefulWidget {
   }) {
     return showDialog<DateTime>(
       context: context,
+      barrierColor: FilmVaultTokens.of(context).bgScrim,
       builder: (ctx) => FilmDatePickerDialog(
         initialDate: initialDate,
         firstDate: firstDate,
@@ -36,12 +42,13 @@ class FilmDatePickerDialog extends StatefulWidget {
 }
 
 class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
+  static const double _dialogBreakpoint = 720.0;
+  static const double _yearRowExtent = 52.0;
+
   late DateTime _selectedDate;
   late DateTime _displayedMonth;
   late ScrollController _yearScrollController;
   _PickerMode _mode = _PickerMode.day;
-
-  static const double _yearRowExtent = 52.0;
 
   static const List<String> _weekdays = [
     '周一',
@@ -112,10 +119,9 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppTheme.of(context);
+    final tokens = FilmVaultTokens.of(context);
     final weekdayStr = _weekdays[_selectedDate.weekday - 1];
-    final isCompact =
-        MediaQuery.sizeOf(context).width < AppBreakpoints.compactMax;
+    final isCompact = MediaQuery.sizeOf(context).width < _dialogBreakpoint;
     final touch = isCompact;
 
     final content = isCompact
@@ -124,9 +130,9 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildCompactHeader(colors, weekdayStr),
-                Container(height: AppStroke.hairline, color: colors.border),
-                _buildCalendarPanel(colors, touch: touch),
+                _buildCompactHeader(tokens, weekdayStr),
+                Divider(height: 1, thickness: 1, color: tokens.borderSubtle),
+                _buildCalendarPanel(tokens, touch: touch),
               ],
             ),
           )
@@ -135,15 +141,13 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 左侧日期预览栏（宽屏双栏）
-                _buildPreviewPanel(colors, weekdayStr),
+                _buildPreviewPanel(tokens, weekdayStr),
                 VerticalDivider(
-                  width: AppStroke.hairline,
-                  thickness: AppStroke.hairline,
-                  color: colors.border,
+                  width: 1,
+                  thickness: 1,
+                  color: tokens.borderSubtle,
                 ),
-                // 右侧日历面板与操作按钮
-                _buildCalendarPanel(colors, width: 335, touch: touch),
+                _buildCalendarPanel(tokens, width: 340, touch: touch),
               ],
             ),
           );
@@ -152,23 +156,19 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       insetPadding: EdgeInsets.symmetric(
-        horizontal: isCompact ? AppSpacing.lg : AppSpacing.xl,
-        vertical: AppSpacing.xl,
+        horizontal: isCompact ? 16 : 24,
+        vertical: 20,
       ),
       child: ConstrainedBox(
-        // 内容区 168 + 1 + 335 = 504，外框左右各 1px 描边共 506
-        constraints: BoxConstraints(maxWidth: isCompact ? 340 : 506),
+        constraints: BoxConstraints(maxWidth: isCompact ? 344 : 518),
         child: Container(
+          key: const ValueKey('film_date_picker_dialog'),
           decoration: BoxDecoration(
-            color: colors.surfaceElevated,
-            borderRadius: AppRadius.lgAll,
-            border: Border.all(
-              color: colors.borderStrong,
-              width: AppStroke.hairline,
-            ),
-            boxShadow: [colors.shadowFloat],
+            color: tokens.bgSurfaceElevated,
+            borderRadius: FilmVaultRadii.lgAll,
+            border: Border.all(color: tokens.borderDefault, width: 1),
+            boxShadow: tokens.modalShadow,
           ),
           clipBehavior: Clip.antiAlias,
           child: Material(
@@ -180,79 +180,83 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
     );
   }
 
-  Widget _buildPreviewPanel(AppColors colors, String weekdayStr) {
+  Widget _buildPreviewPanel(FilmVaultTokens tokens, String weekdayStr) {
     return Container(
-      width: 168,
-      color: colors.surfaceVariant,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      width: 174,
+      color: tokens.bgSurfaceSubtle,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             '选择日期',
-            style: AppType.sm(
-              color: colors.textMuted,
-              fontWeight: AppType.wMedium,
-            ),
+            style: FilmVaultType.caption(color: tokens.textTertiary),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: 20),
           Text(
             '${_selectedDate.year}年',
-            style: AppType.monoBase(color: colors.textSecondary),
+            style: FilmVaultType.mono(
+              fontSize: 13.5,
+              color: tokens.textSecondary,
+            ),
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               '${_selectedDate.month}月${_selectedDate.day}日',
-              style: AppType.monoXl(color: colors.textPrimary),
+              style: FilmVaultType.mono(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: tokens.textPrimary,
+                letterSpacing: -0.3,
+              ),
               maxLines: 1,
               softWrap: false,
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            weekdayStr,
-            style: AppType.monoBase(
-              color: colors.accentText,
-              fontWeight: AppType.wMedium,
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: tokens.accentSoft,
+              borderRadius: FilmVaultRadii.fullAll,
+            ),
+            child: Text(
+              weekdayStr,
+              style: FilmVaultType.mono(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: tokens.accentText,
+              ),
             ),
           ),
           const Spacer(),
           Icon(
             Icons.edit_calendar_outlined,
             size: 20,
-            color: colors.textMuted,
+            color: tokens.textTertiary,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildCompactHeader(AppColors colors, String weekdayStr) {
+  Widget _buildCompactHeader(FilmVaultTokens tokens, String weekdayStr) {
     return Container(
-      color: colors.surfaceVariant,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        14,
-        AppSpacing.lg,
-        AppSpacing.md,
-      ),
+      color: tokens.bgSurfaceSubtle,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             '选择日期',
-            style: AppType.sm(
-              color: colors.textMuted,
-              fontWeight: AppType.wMedium,
-            ),
+            style: FilmVaultType.caption(color: tokens.textTertiary),
           ),
-          const SizedBox(height: AppSpacing.xs + 2),
+          const SizedBox(height: 6),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Flexible(
                 child: FittedBox(
@@ -260,18 +264,30 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     '${_selectedDate.year}年${_selectedDate.month}月${_selectedDate.day}日',
-                    style: AppType.monoXl(color: colors.textPrimary),
+                    style: FilmVaultType.mono(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: tokens.textPrimary,
+                    ),
                     maxLines: 1,
                     softWrap: false,
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                weekdayStr,
-                style: AppType.monoBase(
-                  color: colors.accentText,
-                  fontWeight: AppType.wMedium,
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: tokens.accentSoft,
+                  borderRadius: FilmVaultRadii.fullAll,
+                ),
+                child: Text(
+                  weekdayStr,
+                  style: FilmVaultType.mono(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.accentText,
+                  ),
                 ),
               ),
             ],
@@ -282,86 +298,76 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
   }
 
   Widget _buildCalendarPanel(
-    AppColors colors, {
+    FilmVaultTokens tokens, {
     double? width,
     required bool touch,
   }) {
-    final navExtent = touch ? AppBreakpoints.minTouch : 40.0;
-    final buttonHeight = touch ? AppBreakpoints.minTouch : 32.0;
-    final bodyHeight = touch ? 344.0 : 300.0;
+    final navExtent = touch ? FilmVaultSpacing.minTouch : 38.0;
+    final buttonHeight = touch ? FilmVaultSpacing.minTouch : 36.0;
+    final bodyHeight = touch ? 336.0 : 292.0;
 
     return Container(
       width: width,
-      color: colors.surfaceElevated,
+      color: tokens.bgSurfaceElevated,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 顶部导航栏（年月切换与快捷翻月）
+          // 顶部年月导航
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               children: [
-                _buildMonthYearButton(colors, navExtent),
+                _buildMonthYearButton(tokens, navExtent),
                 const Spacer(),
                 if (_mode == _PickerMode.day) ...[
                   _buildNavIconButton(
-                    colors,
-                    Icons.chevron_left,
+                    tokens,
+                    Icons.chevron_left_rounded,
                     '上一月',
                     _goToPreviousMonth,
                     navExtent,
                   ),
                   _buildNavIconButton(
-                    colors,
-                    Icons.chevron_right,
+                    tokens,
+                    Icons.chevron_right_rounded,
                     '下一月',
                     _goToNextMonth,
                     navExtent,
                   ),
-                ] else if (_mode == _PickerMode.month) ...[
+                ] else if (_mode == _PickerMode.month)
                   TextButton.icon(
                     onPressed: _switchToYearMode,
                     icon: Icon(
-                      Icons.arrow_back,
+                      Icons.arrow_back_rounded,
                       size: 14,
-                      color: colors.accentText,
+                      color: tokens.accentText,
                     ),
                     label: Text(
                       '重选年份',
-                      style: AppType.sm(color: colors.accentText),
+                      style: FilmVaultType.caption(color: tokens.accentText),
                     ),
                     style: TextButton.styleFrom(
                       minimumSize: Size(0, navExtent),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                      ),
-                      foregroundColor: colors.accentText,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      foregroundColor: tokens.accentText,
                     ),
                   ),
-                ],
               ],
             ),
           ),
 
-          Container(height: AppStroke.hairline, color: colors.border),
+          Divider(height: 1, thickness: 1, color: tokens.borderSubtle),
 
-          // 内容主体区域（固定高度，切换模式平稳）
           SizedBox(
             height: bodyHeight,
-            child: _buildBody(colors, touch),
+            child: _buildBody(tokens, touch),
           ),
 
-          Container(height: AppStroke.hairline, color: colors.border),
+          Divider(height: 1, thickness: 1, color: tokens.borderSubtle),
 
-          // 底部操作按钮
+          // 底部操作栏
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -369,36 +375,40 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                   onPressed: () => Navigator.of(context).pop(),
                   style: TextButton.styleFrom(
                     minimumSize: Size(64, buttonHeight),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    foregroundColor: tokens.textSecondary,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: FilmVaultRadii.smAll,
                     ),
-                    foregroundColor: colors.textSecondary,
                   ),
                   child: Text(
                     '取消',
-                    style: AppType.base(color: colors.textSecondary),
+                    style: FilmVaultType.body(
+                      desktop: !touch,
+                      color: tokens.textSecondary,
+                    ).copyWith(fontWeight: FontWeight.w500),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: 8),
                 ElevatedButton(
                   onPressed: () => Navigator.of(context).pop(_selectedDate),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.accent,
-                    foregroundColor: colors.onAccent,
+                    backgroundColor: tokens.accentBg,
+                    foregroundColor: tokens.textOnAccent,
                     elevation: 0,
+                    shadowColor: Colors.transparent,
                     minimumSize: Size(84, buttonHeight),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: AppRadius.smAll,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: FilmVaultRadii.smAll,
                     ),
                   ),
                   child: Text(
                     '确定',
-                    style: AppType.base(color: colors.onAccent).copyWith(
-                      fontWeight: AppType.wMedium,
-                    ),
+                    style: FilmVaultType.body(
+                      desktop: !touch,
+                      color: tokens.textOnAccent,
+                    ).copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -409,7 +419,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
     );
   }
 
-  Widget _buildMonthYearButton(AppColors colors, double extent) {
+  Widget _buildMonthYearButton(FilmVaultTokens tokens, double extent) {
     final label = _mode == _PickerMode.year
         ? '${_displayedMonth.year}年'
         : _mode == _PickerMode.month
@@ -419,7 +429,8 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: AppRadius.smAll,
+        borderRadius: FilmVaultRadii.smAll,
+        hoverColor: tokens.bgSurfaceSubtle,
         onTap: () {
           if (_mode == _PickerMode.day) {
             _switchToYearMode();
@@ -432,23 +443,24 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
         child: Container(
           alignment: Alignment.center,
           constraints: BoxConstraints(minHeight: extent, minWidth: extent),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 label,
-                style: AppType.monoBase(
-                  color: colors.textPrimary,
-                  fontWeight: AppType.wMedium,
+                style: FilmVaultType.mono(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: tokens.textPrimary,
                 ),
               ),
-              const SizedBox(width: AppSpacing.xs),
+              const SizedBox(width: 4),
               Icon(
                 _mode == _PickerMode.day
-                    ? Icons.arrow_drop_down
-                    : Icons.arrow_drop_up,
-                color: colors.accentText,
+                    ? Icons.arrow_drop_down_rounded
+                    : Icons.arrow_drop_up_rounded,
+                color: tokens.accentText,
                 size: 20,
               ),
             ],
@@ -459,14 +471,14 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
   }
 
   Widget _buildNavIconButton(
-    AppColors colors,
+    FilmVaultTokens tokens,
     IconData icon,
     String tooltip,
     VoidCallback onPressed,
     double extent,
   ) {
     return IconButton(
-      icon: Icon(icon, color: colors.textSecondary, size: 22),
+      icon: Icon(icon, color: tokens.textSecondary, size: 22),
       tooltip: tooltip,
       onPressed: onPressed,
       padding: EdgeInsets.zero,
@@ -474,48 +486,42 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
     );
   }
 
-  Widget _buildBody(AppColors colors, bool touch) {
+  Widget _buildBody(FilmVaultTokens tokens, bool touch) {
     switch (_mode) {
       case _PickerMode.year:
-        return _buildYearGrid(colors);
+        return _buildYearGrid(tokens);
       case _PickerMode.month:
-        return _buildMonthGrid(colors);
+        return _buildMonthGrid(tokens);
       case _PickerMode.day:
-        return _buildDayGrid(colors, touch);
+        return _buildDayGrid(tokens, touch);
     }
   }
 
-  /// 1. 年份选择视图（点击年份直接跳转到月份选择）
-  Widget _buildYearGrid(AppColors colors) {
+  Widget _buildYearGrid(FilmVaultTokens tokens) {
     final yearCount = widget.lastDate.year - widget.firstDate.year + 1;
 
     return Scrollbar(
       controller: _yearScrollController,
       child: GridView.builder(
         controller: _yearScrollController,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.md,
-        ),
+        padding: const EdgeInsets.all(12),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3,
-          mainAxisSpacing: AppSpacing.sm,
-          crossAxisSpacing: AppSpacing.sm,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
           childAspectRatio: 2.1,
         ),
         itemCount: yearCount,
         itemBuilder: (context, index) {
           final year = widget.firstDate.year + index;
           final isSelected = year == _displayedMonth.year;
-
           return _buildGridCell(
-            colors: colors,
+            tokens: tokens,
             label: '$year年',
             selected: isSelected,
             onTap: () {
               setState(() {
                 _displayedMonth = DateTime(year, _displayedMonth.month, 1);
-                // 选定年份后，直接跳转至月份选择
                 _mode = _PickerMode.month;
               });
             },
@@ -525,17 +531,13 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
     );
   }
 
-  /// 2. 月份选择视图（点击月份直接跳转到具体日）
-  Widget _buildMonthGrid(AppColors colors) {
+  Widget _buildMonthGrid(FilmVaultTokens tokens) {
     return GridView.builder(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.md,
-      ),
+      padding: const EdgeInsets.all(12),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        mainAxisSpacing: AppSpacing.sm,
-        crossAxisSpacing: AppSpacing.sm,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
         childAspectRatio: 2.1,
       ),
       itemCount: 12,
@@ -543,20 +545,16 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
         final month = index + 1;
         final isSelected = _displayedMonth.year == _selectedDate.year &&
             month == _selectedDate.month;
-
         return _buildGridCell(
-          colors: colors,
+          tokens: tokens,
           label: '$month月',
           selected: isSelected,
           onTap: () {
             setState(() {
               _displayedMonth = DateTime(_displayedMonth.year, month, 1);
-              // 同步更新选中日期，若原日期的日超出目标月总天数则取月末
               final maxDay = DateTime(_displayedMonth.year, month + 1, 0).day;
               final safeDay = _selectedDate.day.clamp(1, maxDay);
-              _selectedDate =
-                  DateTime(_displayedMonth.year, month, safeDay);
-              // 选定月份后，直接跳转至具体日选择
+              _selectedDate = DateTime(_displayedMonth.year, month, safeDay);
               _mode = _PickerMode.day;
             });
           },
@@ -566,32 +564,34 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
   }
 
   Widget _buildGridCell({
-    required AppColors colors,
+    required FilmVaultTokens tokens,
     required String label,
     required bool selected,
     required VoidCallback onTap,
   }) {
     return Material(
-      color: Colors.transparent,
+      color: selected ? tokens.accentBg : Colors.transparent,
+      borderRadius: FilmVaultRadii.xsAll,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: AppRadius.xsAll,
+        borderRadius: FilmVaultRadii.xsAll,
+        hoverColor: tokens.bgSurfaceSubtle,
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? colors.accent : Colors.transparent,
-            borderRadius: AppRadius.xsAll,
+            borderRadius: FilmVaultRadii.xsAll,
             border: Border.all(
-              color: selected ? colors.accent : colors.border,
-              width: selected ? AppStroke.selectStroke : AppStroke.hairline,
+              color: selected ? tokens.accentBg : tokens.borderSubtle,
+              width: selected ? 1.5 : 1,
             ),
           ),
           child: Text(
             label,
-            style: AppType.monoBase(
-              color: selected ? colors.onAccent : colors.textPrimary,
-              fontWeight:
-                  selected ? AppType.wMedium : AppType.wRegular,
+            style: FilmVaultType.mono(
+              fontSize: 12.5,
+              color: selected ? tokens.textOnAccent : tokens.textPrimary,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             ),
           ),
         ),
@@ -599,8 +599,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
     );
   }
 
-  /// 3. 具体日选择视图（日历星期与天数）
-  Widget _buildDayGrid(AppColors colors, bool touch) {
+  Widget _buildDayGrid(FilmVaultTokens tokens, bool touch) {
     final firstWeekday =
         DateTime(_displayedMonth.year, _displayedMonth.month, 1).weekday;
     final leadingEmptySlots = firstWeekday - 1;
@@ -608,35 +607,27 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
         DateTime(_displayedMonth.year, _displayedMonth.month + 1, 0).day;
     final totalSlots = leadingEmptySlots + daysInMonth;
     final now = DateTime.now();
-    final cellHeight = touch ? AppBreakpoints.minTouch : 40.0;
+    final cellHeight = touch ? FilmVaultSpacing.minTouch : 38.0;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       child: Column(
         children: [
-          // 星期表头
           Row(
             children: _weekdayHeaders.map((header) {
               return Expanded(
                 child: Center(
                   child: Text(
                     header,
-                    style: AppType.monoSm(
-                      color: colors.textMuted,
-                      fontWeight: AppType.wMedium,
+                    style: FilmVaultType.microMono(
+                      color: tokens.textTertiary,
                     ),
                   ),
                 ),
               );
             }).toList(),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          // 天数矩阵
+          const SizedBox(height: 6),
           Expanded(
             child: GridView.builder(
               physics: const NeverScrollableScrollPhysics(),
@@ -664,59 +655,67 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                 final isToday = date.year == now.year &&
                     date.month == now.month &&
                     date.day == now.day;
-                final isOutOfRange =
-                    date.isBefore(widget.firstDate) ||
+                final isOutOfRange = date.isBefore(widget.firstDate) ||
                     date.isAfter(widget.lastDate);
 
-                final textColor = isOutOfRange
-                    ? colors.textMuted.withValues(alpha: 0.3)
-                    : (isSelected || isToday)
-                        ? colors.accentText
-                        : colors.textPrimary;
+                final Color textColor;
+                if (isOutOfRange) {
+                  textColor = tokens.textTertiary.withValues(alpha: 0.35);
+                } else if (isSelected) {
+                  textColor = tokens.accentText;
+                } else if (isToday) {
+                  textColor = tokens.accentText;
+                } else {
+                  textColor = tokens.textPrimary;
+                }
 
                 return Material(
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: isOutOfRange
                         ? null
-                        : () {
-                            setState(() {
-                              _selectedDate = date;
-                            });
-                          },
-                    borderRadius: AppRadius.xsAll,
+                        : () => setState(() => _selectedDate = date),
+                    borderRadius: FilmVaultRadii.xsAll,
+                    hoverColor: tokens.bgSurfaceSubtle,
                     child: Container(
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? colors.accent.withValues(alpha: 0.12)
+                            ? tokens.accentSoft
                             : Colors.transparent,
-                        borderRadius: AppRadius.xsAll,
+                        borderRadius: FilmVaultRadii.xsAll,
                         border: isSelected
-                            ? Border.all(
-                                color: colors.accent,
-                                width: AppStroke.selectStroke,
-                              )
-                            : null,
+                            ? Border.all(color: tokens.accentBg, width: 1.5)
+                            : isToday
+                                ? Border.all(
+                                    color: tokens.accentBg
+                                        .withValues(alpha: 0.45),
+                                    width: 1,
+                                  )
+                                : null,
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             '$day',
-                            style: AppType.monoBase(
+                            style: FilmVaultType.mono(
+                              fontSize: 12.5,
                               color: textColor,
                               fontWeight: isSelected || isToday
-                                  ? AppType.wMedium
-                                  : AppType.wRegular,
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
                             ),
                           ),
                           if (isToday && !isSelected)
                             Container(
-                              width: 12,
+                              width: 10,
                               height: 2,
-                              margin: const EdgeInsets.only(top: 2),
-                              color: colors.accent,
+                              margin: const EdgeInsets.only(top: 1),
+                              decoration: BoxDecoration(
+                                color: tokens.accentBg,
+                                borderRadius: FilmVaultRadii.fullAll,
+                              ),
                             ),
                         ],
                       ),

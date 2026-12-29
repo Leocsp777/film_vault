@@ -1,69 +1,80 @@
-import 'dart:async';
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+
 import '../models/film_photo.dart';
 import '../models/film_roll.dart';
 import '../providers/vault_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/film_image.dart';
-import '../widgets/film_sprocket_bar.dart';
 
-/// 灯箱画布三档背景（仅当前查看器会话内存状态，不持久化）
-enum _CanvasBackdrop { darkroom, gray18, lightbox }
-
-class _CanvasPalette {
-  final String label;
-  final IconData icon;
+/// 灯箱画布视觉配色（依据 4 档画布背景自适应前景，确保「纸白 #F3F2EE」高对比可读）
+class _LightboxChrome {
   final Color canvas;
-  final Color sprocketBar;
-  final Color sprocketHole;
-  final Color arrowBorder;
+  final Color hudBg;
+  final Color panelBg;
+  final Color border;
+  final Color fgPrimary;
+  final Color fgSecondary;
+  final Color fgTertiary;
+  final Color chipBg;
+  final bool isLight;
 
-  const _CanvasPalette({
-    required this.label,
-    required this.icon,
+  const _LightboxChrome({
     required this.canvas,
-    required this.sprocketBar,
-    required this.sprocketHole,
-    required this.arrowBorder,
+    required this.hudBg,
+    required this.panelBg,
+    required this.border,
+    required this.fgPrimary,
+    required this.fgSecondary,
+    required this.fgTertiary,
+    required this.chipBg,
+    required this.isLight,
   });
-}
 
-_CanvasPalette _paletteOf(_CanvasBackdrop mode) {
-  switch (mode) {
-    case _CanvasBackdrop.darkroom:
-      return _CanvasPalette(
-        label: '暗房',
-        icon: Icons.circle,
-        canvas: const Color(0xFF111112),
-        sprocketBar: const Color(0xFF111112),
-        sprocketHole: Colors.white.withValues(alpha: 0.10),
-        arrowBorder: Colors.white.withValues(alpha: 0.16),
+  factory _LightboxChrome.fromBackdrop(Color backdrop) {
+    final isLight = backdrop == FilmVaultTokens.lightboxPaperWhite ||
+        ThemeData.estimateBrightnessForColor(backdrop) == Brightness.light;
+    if (isLight) {
+      const light = FilmVaultTokens.light;
+      return _LightboxChrome(
+        canvas: backdrop,
+        hudBg: const Color(0xD9F8F7F4),
+        panelBg: const Color(0xDCF8F7F4),
+        border: light.borderDefault,
+        fgPrimary: light.textPrimary,
+        fgSecondary: light.textSecondary,
+        fgTertiary: light.textTertiary,
+        chipBg: light.bgSurfaceSubtle,
+        isLight: true,
       );
-    case _CanvasBackdrop.gray18:
-      return _CanvasPalette(
-        label: '中灰',
-        icon: Icons.contrast,
-        canvas: const Color(0xFF777777),
-        sprocketBar: const Color(0xFF6B6B6B),
-        sprocketHole: Colors.black.withValues(alpha: 0.25),
-        arrowBorder: Colors.white.withValues(alpha: 0.16),
-      );
-    case _CanvasBackdrop.lightbox:
-      return _CanvasPalette(
-        label: '灯箱',
-        icon: Icons.circle_outlined,
-        canvas: const Color(0xFFF5F5F4),
-        sprocketBar: const Color(0xFFE6E6E4),
-        sprocketHole: Colors.black.withValues(alpha: 0.14),
-        arrowBorder: Colors.white.withValues(alpha: 0.24),
-      );
+    }
+    const dark = FilmVaultTokens.dark;
+    return _LightboxChrome(
+      canvas: backdrop,
+      hudBg: backdrop.withValues(alpha: 0.76),
+      panelBg: const Color(0xCC17191E),
+      border: dark.borderSubtle,
+      fgPrimary: dark.textPrimary,
+      fgSecondary: dark.textSecondary,
+      fgTertiary: dark.textTertiary,
+      chipBg: const Color(0x1FFFFFFF),
+      isLight: false,
+    );
   }
 }
 
+/// 全屏照片查看器（新看图灯箱）：
+/// - 彻底移除上下假齿孔与断层底栏
+/// - 4 档画布背景色环（暗墨 / 18% 灰 / 纯黑 / 纸白，仅本次会话生效，重开恢复暗墨）
+/// - 自动显隐顶栏 HUD（单击画布切换）、独立缩放与双击缩放（1x <-> 2.5x）
+/// - 键盘快捷键：← / → 切帧、[ / ] 旋转 90° 并持久化、Esc 收起面板或退出
+/// - 底部 64px 真实横向胶片缩略条（当前帧钴蓝高亮并自动滚动居中）
+/// - 右侧 280px 毛玻璃元信息面板（移动端为底部半屏 Sheet），键名与值紧凑对齐，隐藏空字段
 class PhotoViewerScreen extends StatefulWidget {
   final FilmRoll roll;
   final FilmPhoto photo;
@@ -79,19 +90,36 @@ class PhotoViewerScreen extends StatefulWidget {
 }
 
 class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
-  static const Color _overlayTextColor = Color(0xFFEAEAEA);
+  static const double _desktopBreakpoint = 720.0;
+  static const double _infoPanelWidth = 280.0;
+  static const double _stripHeight = 64.0;
+  static const double _stripItemWidth = 56.0;
+  static const double _stripItemGap = 6.0;
 
   late PageController _pageController;
-  late int _currentIndex;
+  final ScrollController _stripScrollController = ScrollController();
   final FocusNode _focusNode = FocusNode();
-  Timer? _hideTimer;
-  Timer? _exitTimer;
-  bool _showControls = true;
+  final Map<String, TransformationController> _zoomControllers = {};
+
+  /// 当前索引
+  late int _currentIndex;
+
+  /// 单次会话画布背景索引（默认 0：暗墨 #0F1013，不持久化）
+  int _backdropIndex = 0;
+
+  /// 顶栏 HUD 与缩略条是否显示（单击画布切换）
+  bool _showHud = true;
+
+  /// 桌面端右侧 280px 毛玻璃元信息面板是否展开
+  bool _showInfoPanel = false;
+
+  /// 当前帧缩放倍率
+  double _currentScale = 1.0;
+
+  /// 每张照片的连续旋转圈数（以 1/4 圈为单位），保证 3->0 顺时针平滑转 90°
+  final Map<String, double> _animatedTurns = {};
+
   DateTime _lastWheelTime = DateTime.fromMillisecondsSinceEpoch(0);
-  bool _isZoomed = false;
-  double _zoomScale = 1.0;
-  int _zoomResetToken = 0;
-  _CanvasBackdrop _canvasMode = _CanvasBackdrop.darkroom;
 
   List<FilmPhoto> _sortedPhotos(FilmRoll roll) {
     return List<FilmPhoto>.from(roll.photos)
@@ -104,6 +132,23 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
       });
   }
 
+  TransformationController _zoomControllerFor(String photoId) {
+    return _zoomControllers.putIfAbsent(photoId, () {
+      final ctrl = TransformationController();
+      ctrl.addListener(() {
+        final scale = ctrl.value.getMaxScaleOnAxis();
+        if ((scale - _currentScale).abs() > 0.01 && mounted) {
+          setState(() => _currentScale = scale);
+        }
+      });
+      return ctrl;
+    });
+  }
+
+  double _turnsFor(FilmPhoto photo) {
+    return _animatedTurns.putIfAbsent(photo.id, () => photo.rotation / 4.0);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -111,1041 +156,1132 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
     final initialIndex = ordered.indexWhere((p) => p.id == widget.photo.id);
     _currentIndex = initialIndex >= 0 ? initialIndex : 0;
     _pageController = PageController(initialPage: _currentIndex);
-    _startHideTimer();
+    for (final p in ordered) {
+      _animatedTurns[p.id] = p.rotation / 4.0;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollStripToCurrent(animate: false);
+      if (mounted) _focusNode.requestFocus();
+    });
   }
 
   @override
   void dispose() {
-    _hideTimer?.cancel();
-    _exitTimer?.cancel();
     _pageController.dispose();
+    _stripScrollController.dispose();
     _focusNode.dispose();
+    for (final ctrl in _zoomControllers.values) {
+      ctrl.dispose();
+    }
     super.dispose();
   }
 
-  void _startHideTimer() {
-    _hideTimer?.cancel();
-    _hideTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) {
-        setState(() => _showControls = false);
-      }
-    });
-  }
-
-  void _onUserInteraction() {
-    _exitTimer?.cancel();
-    if (!_showControls) {
-      setState(() => _showControls = true);
+  void _resetZoom(FilmPhoto photo) {
+    final ctrl = _zoomControllers[photo.id];
+    if (ctrl != null) {
+      ctrl.value = Matrix4.identity();
     }
-    _startHideTimer();
+    if (_currentScale != 1.0 && mounted) {
+      setState(() => _currentScale = 1.0);
+    }
   }
 
-  /// 指针离开画布后延迟 300ms 再隐藏，避免边界抖动闪烁
-  void _scheduleHideOnExit() {
-    _exitTimer?.cancel();
-    _exitTimer = Timer(const Duration(milliseconds: 300), () {
-      if (mounted) {
-        _hideTimer?.cancel();
-        setState(() => _showControls = false);
-      }
-    });
-  }
-
-  void _toggleControlsByTap() {
-    if (_showControls) {
-      _hideTimer?.cancel();
-      _exitTimer?.cancel();
-      setState(() => _showControls = false);
+  void _toggleDoubleTapZoom(FilmPhoto photo, Offset localPosition) {
+    final ctrl = _zoomControllerFor(photo.id);
+    final scale = ctrl.value.getMaxScaleOnAxis();
+    if (scale > 1.05) {
+      _resetZoom(photo);
     } else {
-      _onUserInteraction();
+      const targetScale = 2.5;
+      final tx = -localPosition.dx * (targetScale - 1);
+      final ty = -localPosition.dy * (targetScale - 1);
+      ctrl.value = Matrix4.identity()
+        ..translateByDouble(tx, ty, 0, 1)
+        ..scaleByDouble(targetScale, targetScale, 1, 1);
+      setState(() => _currentScale = targetScale);
     }
   }
 
-  void _setCanvasMode(_CanvasBackdrop mode) {
-    if (_canvasMode != mode) {
-      setState(() => _canvasMode = mode);
-    }
-    _onUserInteraction();
-  }
-
-  void _cycleCanvasMode() {
-    const values = _CanvasBackdrop.values;
-    _setCanvasMode(values[(_canvasMode.index + 1) % values.length]);
-  }
-
-  void _goToPrevious() {
-    if (_currentIndex > 0) {
-      _pageController.previousPage(
-        duration: AppMotion.panelIn,
-        curve: AppMotion.curve,
+  void _scrollStripToCurrent({bool animate = true}) {
+    if (!_stripScrollController.hasClients) return;
+    final viewport = _stripScrollController.position.viewportDimension;
+    final itemCenter =
+        12.0 + _currentIndex * (_stripItemWidth + _stripItemGap) + _stripItemWidth / 2;
+    final target = (itemCenter - viewport / 2)
+        .clamp(0.0, _stripScrollController.position.maxScrollExtent);
+    if (animate) {
+      _stripScrollController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
       );
-      _onUserInteraction();
+    } else {
+      _stripScrollController.jumpTo(target);
     }
   }
 
-  void _goToNext(int total) {
-    if (_currentIndex < total - 1) {
-      _pageController.nextPage(
-        duration: AppMotion.panelIn,
-        curve: AppMotion.curve,
+  void _goToIndex(int index, List<FilmPhoto> photos, {bool jump = false}) {
+    if (photos.isEmpty) return;
+    final clamped = index.clamp(0, photos.length - 1);
+    if (clamped == _currentIndex) return;
+    final previous = photos[_currentIndex.clamp(0, photos.length - 1)];
+    _resetZoom(previous);
+    if (jump) {
+      _pageController.jumpToPage(clamped);
+    } else {
+      _pageController.animateToPage(
+        clamped,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
       );
-      _onUserInteraction();
     }
   }
 
-  void _handlePointerSignal(PointerSignalEvent event, int total) {
-    if (event is PointerScrollEvent) {
-      _onUserInteraction();
-      if (_isZoomed) return;
-
-      final now = DateTime.now();
-      if (now.difference(_lastWheelTime) < const Duration(milliseconds: 260)) {
-        return;
-      }
-
-      // 滚轮向下或向右翻到下一张，向上或向左翻到上一张
-      if (event.scrollDelta.dy > 12 || event.scrollDelta.dx > 12) {
-        if (_currentIndex < total - 1) {
-          _lastWheelTime = now;
-          _goToNext(total);
-        }
-      } else if (event.scrollDelta.dy < -12 || event.scrollDelta.dx < -12) {
-        if (_currentIndex > 0) {
-          _lastWheelTime = now;
-          _goToPrevious();
-        }
-      }
+  Future<void> _rotatePhoto(FilmRoll roll, FilmPhoto photo, int delta) async {
+    final currentTurns = _turnsFor(photo);
+    setState(() {
+      _animatedTurns[photo.id] = currentTurns + (delta * 0.25);
+    });
+    final nextRotation = (photo.rotation + delta) % 4;
+    final normalized = nextRotation < 0 ? nextRotation + 4 : nextRotation;
+    try {
+      await context.read<VaultProvider>().updatePhotoRotation(
+            rollId: roll.id,
+            photoId: photo.id,
+            rotation: normalized,
+          );
+    } catch (e) {
+      if (mounted) _showSnack('旋转保存失败: $e', isError: true);
     }
   }
 
-  void _handleKeyEvent(KeyEvent event, int total) {
-    if (event is KeyDownEvent) {
-      if (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
-          event.logicalKey == LogicalKeyboardKey.pageUp) {
-        _goToPrevious();
-      } else if (event.logicalKey == LogicalKeyboardKey.arrowRight ||
-          event.logicalKey == LogicalKeyboardKey.pageDown) {
-        _goToNext(total);
-      } else if (event.logicalKey == LogicalKeyboardKey.keyB) {
-        _cycleCanvasMode();
-      } else if (event.logicalKey == LogicalKeyboardKey.escape) {
-        Navigator.of(context).maybePop();
-      }
+  Future<void> _setAsCover(FilmRoll roll, FilmPhoto photo) async {
+    final isCover = roll.coverPhotoPath == photo.filePath;
+    if (isCover) {
+      _showSnack('当前底片已是本卷封面');
+      return;
     }
-  }
-
-  void _showSnack(
-    BuildContext context, {
-    required String message,
-    bool isError = false,
-    Duration duration = const Duration(seconds: 3),
-  }) {
-    final colors = AppTheme.of(context);
-    final barColor = isError ? colors.danger : colors.accent;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: colors.surfaceElevated,
-        elevation: 0,
-        behavior: SnackBarBehavior.floating,
-        duration: duration,
-        padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          side: BorderSide(
-            color: colors.borderStrong,
-            width: AppStroke.hairline,
-          ),
-        ),
-        content: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.md,
-          ),
-          decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(color: barColor, width: 2),
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                isError ? Icons.error_outline : Icons.check_circle_outline,
-                size: 16,
-                color: barColor,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  message,
-                  style: AppType.base(color: colors.textPrimary),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _setCover(
-    BuildContext context,
-    FilmRoll currentRoll,
-    FilmPhoto currentPhoto,
-  ) async {
-    final frameStr = '#${currentPhoto.frameNumber.toString().padLeft(2, '0')}';
     try {
       await context.read<VaultProvider>().setCoverPhoto(
-            rollId: currentRoll.id,
-            photoPath: currentPhoto.filePath,
+            rollId: roll.id,
+            photoPath: photo.filePath,
           );
-      if (context.mounted) {
+      if (mounted) {
         _showSnack(
-          context,
-          message: '已将 $frameStr 设为胶卷封面，将在主页卡片呈现',
-          duration: const Duration(seconds: 2),
+          '已将 #${photo.frameNumber.toString().padLeft(2, '0')} 设为胶卷封面',
         );
       }
     } catch (e) {
-      if (context.mounted) {
-        _showSnack(context, message: '设置封面失败: $e', isError: true);
-      }
+      if (mounted) _showSnack('设置封面失败: $e', isError: true);
     }
   }
 
-  Future<void> _updateRotation(
-    FilmRoll currentRoll,
-    FilmPhoto currentPhoto,
-    int nextTurns,
-  ) async {
-    setState(() {
-      _isZoomed = false;
-      _zoomScale = 1.0;
-      _zoomResetToken++;
-    });
-    try {
-      await context.read<VaultProvider>().updatePhotoRotation(
-            rollId: currentRoll.id,
-            photoId: currentPhoto.id,
-            rotation: nextTurns,
-          );
-    } catch (e) {
-      if (mounted) {
-        _showSnack(context, message: '保存旋转角度失败: $e', isError: true);
-      }
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    final tokens = FilmVaultTokens.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        backgroundColor: isError ? tokens.danger : tokens.bgSurfaceElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: FilmVaultRadii.mdAll,
+          side: isError
+              ? BorderSide.none
+              : BorderSide(color: tokens.borderDefault, width: 1),
+        ),
+        content: Text(
+          message,
+          style: FilmVaultType.body(
+            desktop: true,
+            color: isError ? tokens.textOnAccent : tokens.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  KeyEventResult _handleKeyEvent(
+    FocusNode node,
+    KeyEvent event,
+    FilmRoll roll,
+    List<FilmPhoto> photos,
+  ) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (photos.isEmpty) return KeyEventResult.ignored;
+    final currentPhoto = photos[_currentIndex.clamp(0, photos.length - 1)];
+
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.pageUp) {
+      _goToIndex(_currentIndex - 1, photos);
+      return KeyEventResult.handled;
     }
-  }
-
-  void _rotateClockwise(FilmRoll currentRoll, FilmPhoto currentPhoto) {
-    _updateRotation(currentRoll, currentPhoto, (currentPhoto.rotation + 1) % 4);
-  }
-
-  void _rotateCounterClockwise(FilmRoll currentRoll, FilmPhoto currentPhoto) {
-    _updateRotation(currentRoll, currentPhoto, (currentPhoto.rotation - 1 + 4) % 4);
-  }
-
-  void _resetRotation(FilmRoll currentRoll, FilmPhoto currentPhoto) {
-    _updateRotation(currentRoll, currentPhoto, 0);
+    if (key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.pageDown) {
+      _goToIndex(_currentIndex + 1, photos);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketLeft) {
+      _rotatePhoto(roll, currentPhoto, -1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketRight) {
+      _rotatePhoto(roll, currentPhoto, 1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      if (_showInfoPanel) {
+        setState(() => _showInfoPanel = false);
+      } else {
+        Navigator.of(context).maybePop();
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
   Widget build(BuildContext context) {
-    // 暗房灯箱查看器强制锁定为深色主题，避免浅色模式下呈现“上黑下白”割裂观感
-    return Theme(
-      data: AppTheme.darkTheme,
-      child: Builder(
-        builder: (context) {
-          final colors = AppTheme.of(context);
-          final provider = context.watch<VaultProvider>();
-          final currentRoll = provider.getRollById(widget.roll.id) ?? widget.roll;
-          final photos = _sortedPhotos(currentRoll);
-          final compact =
-              MediaQuery.sizeOf(context).width < AppBreakpoints.compactMax;
+    return Consumer<VaultProvider>(
+      builder: (context, provider, _) {
+        final liveRoll = provider.getRollById(widget.roll.id) ?? widget.roll;
+        final photos = _sortedPhotos(liveRoll);
+        if (photos.isEmpty) {
+          return _buildEmptyState(context);
+        }
 
-          if (photos.isEmpty) {
-            return _buildEmptyState(context, colors);
-          }
+        final safeIndex = _currentIndex.clamp(0, photos.length - 1);
+        final currentPhoto = photos[safeIndex];
+        final backdrop = FilmVaultTokens.lightboxBackdrops[_backdropIndex].color;
+        final chrome = _LightboxChrome.fromBackdrop(backdrop);
+        final isCompact =
+            MediaQuery.sizeOf(context).width < _desktopBreakpoint;
+        final bottomPadding = MediaQuery.paddingOf(context).bottom;
+        final accent = chrome.isLight
+            ? FilmVaultTokens.light.accentBg
+            : FilmVaultTokens.dark.accentBg;
+        final accentText = chrome.isLight
+            ? FilmVaultTokens.light.accentText
+            : FilmVaultTokens.dark.accentText;
 
-          final safeIndex = _currentIndex.clamp(0, photos.length - 1);
-          final currentPhoto = photos[safeIndex];
-          final isCover = currentRoll.coverPhotoPath == currentPhoto.filePath;
-          final palette = _paletteOf(_canvasMode);
+        final viewerContent = Stack(
+          children: [
+            // 主看图画布（单击切换 HUD 显隐，双击缩放，滚轮切帧）
+            Positioned.fill(
+              child: Listener(
+                onPointerSignal: (event) {
+                  if (event is PointerScrollEvent && _currentScale <= 1.05) {
+                    final now = DateTime.now();
+                    if (now.difference(_lastWheelTime).inMilliseconds < 220) {
+                      return;
+                    }
+                    _lastWheelTime = now;
+                    if (event.scrollDelta.dy > 0) {
+                      _goToIndex(safeIndex + 1, photos);
+                    } else if (event.scrollDelta.dy < 0) {
+                      _goToIndex(safeIndex - 1, photos);
+                    }
+                  }
+                },
+                child: PageView.builder(
+                  key: const ValueKey('lightbox_page_view'),
+                  controller: _pageController,
+                  physics: _currentScale > 1.05
+                      ? const NeverScrollableScrollPhysics()
+                      : const BouncingScrollPhysics(),
+                  itemCount: photos.length,
+                  onPageChanged: (index) {
+                    final prev = photos[_currentIndex.clamp(0, photos.length - 1)];
+                    _resetZoom(prev);
+                    setState(() => _currentIndex = index);
+                    _scrollStripToCurrent();
+                  },
+                  itemBuilder: (context, index) {
+                    final item = photos[index];
+                    final zoomCtrl = _zoomControllerFor(item.id);
+                    final turns = _turnsFor(item);
+                    Offset doubleTapPos = Offset.zero;
 
-          return KeyboardListener(
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _showHud = !_showHud),
+                      onDoubleTapDown: (details) =>
+                          doubleTapPos = details.localPosition,
+                      onDoubleTap: () =>
+                          _toggleDoubleTapZoom(item, doubleTapPos),
+                      child: InteractiveViewer(
+                        key: ValueKey('lightbox_zoom_${item.id}'),
+                        transformationController: zoomCtrl,
+                        minScale: 0.8,
+                        maxScale: 4.0,
+                        panEnabled: _currentScale > 1.05,
+                        scaleEnabled: true,
+                        child: Center(
+                          child: AnimatedRotation(
+                            key: ValueKey('lightbox_rotation_${item.id}'),
+                            turns: turns,
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            child: FilmImage(
+                              key: ValueKey('lightbox_image_${item.id}'),
+                              path: item.filePath,
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+
+            // 桌面端悬浮左右切帧箭头
+            if (!isCompact && _showHud && photos.length > 1) ...[
+              if (safeIndex > 0)
+                Positioned(
+                  left: 16,
+                  top: 0,
+                  bottom: 0,
+                  child: Center(
+                    child: _NavArrowButton(
+                      key: const ValueKey('lightbox_prev_arrow'),
+                      chrome: chrome,
+                      icon: Icons.chevron_left_rounded,
+                      tooltip: '上一张 (←)',
+                      onTap: () => _goToIndex(safeIndex - 1, photos),
+                    ),
+                  ),
+                ),
+              if (safeIndex < photos.length - 1)
+                Positioned(
+                  right: (_showInfoPanel ? _infoPanelWidth : 0) + 16,
+                  top: 0,
+                  bottom: 0,
+                  child: Center(
+                    child: _NavArrowButton(
+                      key: const ValueKey('lightbox_next_arrow'),
+                      chrome: chrome,
+                      icon: Icons.chevron_right_rounded,
+                      tooltip: '下一张 (→)',
+                      onTap: () => _goToIndex(safeIndex + 1, photos),
+                    ),
+                  ),
+                ),
+            ],
+
+            // 顶栏 HUD（自动显隐）
+            Positioned(
+              top: 0,
+              left: 0,
+              right: !isCompact && _showInfoPanel ? _infoPanelWidth : 0,
+              child: AnimatedOpacity(
+                key: const ValueKey('lightbox_hud_opacity'),
+                opacity: _showHud ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 180),
+                child: IgnorePointer(
+                  ignoring: !_showHud,
+                  child: _buildTopHud(
+                    context,
+                    chrome: chrome,
+                    roll: liveRoll,
+                    photo: currentPhoto,
+                    index: safeIndex,
+                    total: photos.length,
+                    isCompact: isCompact,
+                    accent: accent,
+                    accentText: accentText,
+                  ),
+                ),
+              ),
+            ),
+
+            // 底部 64px 真实横向胶片缩略条（随 HUD 显隐）
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: !isCompact && _showInfoPanel ? _infoPanelWidth : 0,
+              child: AnimatedOpacity(
+                key: const ValueKey('lightbox_strip_opacity'),
+                opacity: _showHud ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 180),
+                child: IgnorePointer(
+                  ignoring: !_showHud,
+                  child: _buildThumbnailStrip(
+                    chrome: chrome,
+                    photos: photos,
+                    activeIndex: safeIndex,
+                    accent: accent,
+                    bottomPadding: bottomPadding,
+                  ),
+                ),
+              ),
+            ),
+
+            // 桌面端右侧 280px 毛玻璃元信息面板
+            if (!isCompact && _showInfoPanel)
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: _infoPanelWidth,
+                child: _buildDesktopInfoPanel(
+                  chrome: chrome,
+                  roll: liveRoll,
+                  photo: currentPhoto,
+                ),
+              ),
+          ],
+        );
+
+        return Theme(
+          data: chrome.isLight ? AppTheme.lightTheme : AppTheme.darkTheme,
+          child: Focus(
             focusNode: _focusNode,
             autofocus: true,
-            onKeyEvent: (e) => _handleKeyEvent(e, photos.length),
+            onKeyEvent: (node, event) =>
+                _handleKeyEvent(node, event, liveRoll, photos),
             child: Scaffold(
-              backgroundColor: colors.bg,
-              body: SafeArea(
-                child: Column(
+              key: const ValueKey('lightbox_scaffold'),
+              backgroundColor: chrome.canvas,
+              body: viewerContent,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context) {
+    const tokens = FilmVaultTokens.dark;
+    return Scaffold(
+      backgroundColor: FilmVaultTokens.lightboxInk,
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.photo_outlined,
+                size: 36,
+                color: tokens.textTertiary,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '当前胶卷暂无可预览的底片',
+                style: FilmVaultType.body(
+                  desktop: true,
+                  color: tokens.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: tokens.textPrimary,
+                  side: BorderSide(color: tokens.borderDefault),
+                ),
+                child: const Text('返回'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopHud(
+    BuildContext context, {
+    required _LightboxChrome chrome,
+    required FilmRoll roll,
+    required FilmPhoto photo,
+    required int index,
+    required int total,
+    required bool isCompact,
+    required Color accent,
+    required Color accentText,
+  }) {
+    final frameStr = '#${photo.frameNumber.toString().padLeft(2, '0')}';
+    final isCover = roll.coverPhotoPath == photo.filePath;
+    final zoomPct = '${(_currentScale * 100).round()}%';
+    final isZoomed = _currentScale > 1.02;
+    final topPad = MediaQuery.paddingOf(context).top;
+    final iconExtent = isCompact ? FilmVaultSpacing.minTouch : 36.0;
+
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          key: const ValueKey('lightbox_top_hud'),
+          padding: EdgeInsets.fromLTRB(
+            isCompact ? 4 : 10,
+            topPad + 6,
+            isCompact ? 4 : 12,
+            6,
+          ),
+          decoration: BoxDecoration(
+            color: chrome.hudBg,
+            border: Border(bottom: BorderSide(color: chrome.border, width: 1)),
+          ),
+          child: Row(
+            children: [
+              _HudIconButton(
+                key: const ValueKey('lightbox_back_button'),
+                tooltip: '返回 (Esc)',
+                icon: Icons.arrow_back_rounded,
+                color: chrome.fgPrimary,
+                extent: iconExtent,
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Row(
                   children: [
-                    _buildTopBar(
-                      context,
-                      colors,
-                      currentRoll,
-                      currentPhoto,
-                      photos,
-                      safeIndex,
-                      isCover,
-                      compact,
-                    ),
-                    Expanded(
-                      child: AnimatedContainer(
-                        duration: AppMotion.micro,
-                        curve: AppMotion.curve,
-                        color: palette.canvas,
-                        child: Column(
-                          children: [
-                            FilmSprocketBar(
-                              holeCount: 20,
-                              height: 16,
-                              backgroundColor: palette.sprocketBar,
-                              holeColor: palette.sprocketHole,
-                            ),
-                            Expanded(
-                              child: _buildCanvasStack(
-                                context,
-                                currentRoll,
-                                photos,
-                                safeIndex,
-                                palette,
-                                compact,
-                              ),
-                            ),
-                            FilmSprocketBar(
-                              holeCount: 20,
-                              height: 16,
-                              backgroundColor: palette.sprocketBar,
-                              holeColor: palette.sprocketHole,
-                            ),
-                          ],
+                    Flexible(
+                      child: Text(
+                        '$frameStr · ${roll.filmStock}',
+                        key: const ValueKey('lightbox_title'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: FilmVaultType.mono(
+                          fontSize: isCompact ? 12.5 : 13,
+                          fontWeight: FontWeight.w600,
+                          color: chrome.fgPrimary,
                         ),
                       ),
                     ),
-                    _buildBottomPanel(
-                      context,
-                      colors,
-                      currentRoll,
-                      currentPhoto,
-                      compact,
+                    const SizedBox(width: 8),
+                    Text(
+                      '${index + 1} / $total',
+                      key: const ValueKey('lightbox_counter'),
+                      style: FilmVaultType.microMono(color: chrome.fgSecondary),
                     ),
                   ],
                 ),
               ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(BuildContext context, AppColors colors) {
-    return Scaffold(
-      backgroundColor: colors.bg,
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.photo_outlined,
-                  size: 32,
-                  color: colors.textSecondary,
+              if (!isCompact) ...[
+                // 4 档画布背景色环
+                _buildBackdropSwatches(chrome, accent),
+                const SizedBox(width: 8),
+                // 设为封面
+                _HudIconButton(
+                  key: const ValueKey('lightbox_cover_button'),
+                  tooltip: isCover ? '当前封面' : '设为封面',
+                  icon: isCover ? Icons.star_rounded : Icons.star_border_rounded,
+                  color: isCover ? accentText : chrome.fgPrimary,
+                  extent: iconExtent,
+                  onTap: () => _setAsCover(roll, photo),
                 ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  '没有可查看的照片',
-                  textAlign: TextAlign.center,
-                  style: AppType.base(desktop: true, color: colors.textPrimary),
+                // 左旋 / 右旋 90°
+                _HudIconButton(
+                  key: const ValueKey('lightbox_rotate_left'),
+                  tooltip: '左旋 90° ([)',
+                  icon: Icons.rotate_left_rounded,
+                  color: chrome.fgPrimary,
+                  extent: iconExtent,
+                  onTap: () => _rotatePhoto(roll, photo, -1),
                 ),
-                const SizedBox(height: AppSpacing.lg),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: Icon(Icons.arrow_back, size: 16, color: colors.textPrimary),
-                  label: Text(
-                    '返回',
-                    style: AppType.base(color: colors.textPrimary)
-                        .copyWith(fontWeight: AppType.wMedium),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, AppBreakpoints.minTouch),
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                    side: BorderSide(color: colors.borderStrong),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                _HudIconButton(
+                  key: const ValueKey('lightbox_rotate_right'),
+                  tooltip: '右旋 90° (])',
+                  icon: Icons.rotate_right_rounded,
+                  color: chrome.fgPrimary,
+                  extent: iconExtent,
+                  onTap: () => _rotatePhoto(roll, photo, 1),
+                ),
+                // 缩放倍率 & 一键复位
+                Tooltip(
+                  message: isZoomed ? '点击复位缩放 (100%)' : '当前缩放倍率',
+                  child: Material(
+                    color: isZoomed ? chrome.chipBg : Colors.transparent,
+                    borderRadius: FilmVaultRadii.xsAll,
+                    child: InkWell(
+                      key: const ValueKey('lightbox_zoom_reset'),
+                      onTap: isZoomed ? () => _resetZoom(photo) : null,
+                      borderRadius: FilmVaultRadii.xsAll,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        child: Text(
+                          zoomPct,
+                          key: const ValueKey('lightbox_zoom_label'),
+                          style: FilmVaultType.microMono(
+                            color: isZoomed ? accentText : chrome.fgSecondary,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
+                const SizedBox(width: 2),
+                // 信息侧栏开关
+                _HudIconButton(
+                  key: const ValueKey('lightbox_info_toggle'),
+                  tooltip: _showInfoPanel ? '收起元信息' : '查看元信息',
+                  icon: _showInfoPanel
+                      ? Icons.info_rounded
+                      : Icons.info_outline_rounded,
+                  color: _showInfoPanel ? accentText : chrome.fgPrimary,
+                  extent: iconExtent,
+                  onTap: () => setState(() => _showInfoPanel = !_showInfoPanel),
+                ),
+              ] else ...[
+                // 移动端精简动作：信息 Sheet + 更多操作菜单
+                _HudIconButton(
+                  key: const ValueKey('lightbox_info_toggle'),
+                  tooltip: '查看元信息',
+                  icon: Icons.info_outline_rounded,
+                  color: chrome.fgPrimary,
+                  extent: iconExtent,
+                  onTap: () => _showMobileInfoSheet(context, roll, photo),
+                ),
+                _HudIconButton(
+                  key: const ValueKey('lightbox_more_button'),
+                  tooltip: '更多操作',
+                  icon: Icons.more_horiz_rounded,
+                  color: chrome.fgPrimary,
+                  extent: iconExtent,
+                  onTap: () => _showMobileActionsSheet(
+                    context,
+                    chrome: chrome,
+                    roll: roll,
+                    photo: photo,
+                    accent: accent,
+                    accentText: accentText,
+                  ),
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // 顶栏（高 48，panel #18181A + 下沿 1px hairline，不随画布档位变色）
-  // ---------------------------------------------------------------------------
-
-  Widget _buildTopBar(
-    BuildContext context,
-    AppColors colors,
-    FilmRoll roll,
-    FilmPhoto photo,
-    List<FilmPhoto> photos,
-    int safeIndex,
-    bool isCover,
-    bool compact,
-  ) {
-    final frameStr = '#${photo.frameNumber.toString().padLeft(2, '0')}';
-    final buttonExtent = compact ? AppBreakpoints.minTouch : 40.0;
-
-    // 保留「#NN - 型号 (i/总)」纯文本格式（兼容既有测试断言），分段应用等宽与正文字体
-    final title = Text.rich(
-      TextSpan(
-        style: AppType.base(desktop: !compact, color: colors.textPrimary),
-        children: [
-          TextSpan(
-            text: frameStr,
-            style: AppType.monoBase(
-              color: colors.textPrimary,
-              fontWeight: AppType.wMedium,
-            ),
-          ),
-          TextSpan(
-            text: ' - ${roll.filmStock}',
-            style: AppType.base(desktop: !compact, color: colors.textPrimary),
-          ),
-          TextSpan(
-            text: ' (${safeIndex + 1}/${photos.length})',
-            style: AppType.monoSm(color: colors.textSecondary),
-          ),
-        ],
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
-
+  Widget _buildBackdropSwatches(_LightboxChrome chrome, Color accent) {
     return Container(
-      height: 48,
-      padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 8),
+      key: const ValueKey('lightbox_backdrop_swatches'),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
       decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(
-          bottom: BorderSide(color: colors.border, width: AppStroke.hairline),
-        ),
+        color: chrome.chipBg,
+        borderRadius: FilmVaultRadii.fullAll,
+        border: Border.all(color: chrome.border, width: 1),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            tooltip: '返回',
-            style: IconButton.styleFrom(
-              minimumSize: Size.square(buttonExtent),
-              maximumSize: Size.square(buttonExtent),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          for (var i = 0; i < FilmVaultTokens.lightboxBackdrops.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            _BackdropDot(
+              key: ValueKey('lightbox_backdrop_$i'),
+              label: FilmVaultTokens.lightboxBackdrops[i].label,
+              color: FilmVaultTokens.lightboxBackdrops[i].color,
+              selected: _backdropIndex == i,
+              ringColor: accent,
+              outlineColor: chrome.border,
+              onTap: () => setState(() => _backdropIndex = i),
             ),
-            icon: Icon(Icons.arrow_back, size: 20, color: colors.textPrimary),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Expanded(child: title),
-          if (compact)
-            _buildMoreMenu(context, colors, roll, photo, isCover)
-          else ...[
-            _buildCanvasSegmented(context, colors),
-            const SizedBox(width: AppSpacing.sm),
-            _buildCoverButton(context, colors, roll, photo, isCover),
-            if (photo.rotation != 0) ...[
-              const SizedBox(width: AppSpacing.xs),
-              TextButton(
-                onPressed: () => _resetRotation(roll, photo),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 32),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  foregroundColor: colors.accentText,
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.smAll),
-                ),
-                child: Text(
-                  '${photo.rotation * 90}° 还原',
-                  style: AppType.monoSm(
-                    color: colors.accentText,
-                    fontWeight: AppType.wMedium,
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(width: AppSpacing.xs),
-            _buildTopIconButton(
-              context,
-              icon: Icons.rotate_left_rounded,
-              tooltip: '向左旋转 90°',
-              onTap: () => _rotateCounterClockwise(roll, photo),
-            ),
-            _buildTopIconButton(
-              context,
-              icon: Icons.rotate_right_rounded,
-              tooltip: '向右旋转 90°',
-              onTap: () => _rotateClockwise(roll, photo),
-            ),
-            const SizedBox(width: AppSpacing.xs),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildTopIconButton(
-    BuildContext context, {
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onTap,
+  Widget _buildThumbnailStrip({
+    required _LightboxChrome chrome,
+    required List<FilmPhoto> photos,
+    required int activeIndex,
+    required Color accent,
+    required double bottomPadding,
   }) {
-    final colors = AppTheme.of(context);
-    return IconButton(
-      onPressed: onTap,
-      tooltip: tooltip,
-      style: IconButton.styleFrom(
-        minimumSize: const Size.square(40),
-        maximumSize: const Size.square(40),
-        padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      icon: Icon(icon, size: 18, color: colors.textSecondary),
-    );
-  }
-
-  Widget _buildCanvasSegmented(BuildContext context, AppColors colors) {
-    return Container(
-      height: 32,
-      decoration: BoxDecoration(
-        color: colors.surfaceVariant,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.border, width: AppStroke.hairline),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final mode in _CanvasBackdrop.values)
-            _buildCanvasSegment(context, colors, mode),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCanvasSegment(
-    BuildContext context,
-    AppColors colors,
-    _CanvasBackdrop mode,
-  ) {
-    final palette = _paletteOf(mode);
-    final selected = _canvasMode == mode;
-    return Tooltip(
-      message: '${palette.label}画布（B 键切换）',
-      child: InkWell(
-        onTap: () => _setCanvasMode(mode),
-        hoverColor: Colors.white.withValues(alpha: 0.05),
-        child: AnimatedContainer(
-          duration: AppMotion.micro,
-          curve: AppMotion.curve,
-          width: 40,
-          height: 32,
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          key: const ValueKey('lightbox_thumbnail_strip'),
+          height: _stripHeight + bottomPadding,
+          padding: EdgeInsets.only(bottom: bottomPadding),
           decoration: BoxDecoration(
-            color: selected
-                ? colors.accent.withValues(alpha: 0.16)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(
-              color: selected ? colors.accent : Colors.transparent,
-              width: 1.5,
-            ),
+            color: chrome.hudBg,
+            border: Border(top: BorderSide(color: chrome.border, width: 1)),
           ),
-          child: Icon(
-            palette.icon,
-            size: 15,
-            color: selected ? colors.accentText : colors.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCoverButton(
-    BuildContext context,
-    AppColors colors,
-    FilmRoll roll,
-    FilmPhoto photo,
-    bool isCover,
-  ) {
-    final fg = isCover ? colors.textMuted : colors.textPrimary;
-    final iconColor = isCover ? colors.textMuted : colors.accentText;
-    return Tooltip(
-      message: isCover ? '当前已是胶卷封面' : '设为胶卷封面',
-      child: TextButton.icon(
-        onPressed: isCover ? null : () => _setCover(context, roll, photo),
-        icon: Icon(
-          isCover ? Icons.check : Icons.bookmark_add_outlined,
-          size: 16,
-          color: iconColor,
-        ),
-        label: Text(
-          isCover ? '封面' : '设为封面',
-          style: AppType.sm(
-            desktop: true,
-            color: fg,
-            fontWeight: AppType.wMedium,
-          ),
-        ),
-        style: TextButton.styleFrom(
-          minimumSize: const Size(0, 32),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          foregroundColor: fg,
-          disabledForegroundColor: colors.textMuted,
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.smAll),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMoreMenu(
-    BuildContext context,
-    AppColors colors,
-    FilmRoll roll,
-    FilmPhoto photo,
-    bool isCover,
-  ) {
-    return PopupMenuButton<String>(
-      tooltip: '更多操作',
-      padding: EdgeInsets.zero,
-      color: colors.surfaceElevated,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        side: BorderSide(color: colors.borderStrong, width: AppStroke.hairline),
-      ),
-      style: IconButton.styleFrom(
-        minimumSize: const Size.square(48),
-        maximumSize: const Size.square(48),
-        padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      icon: Icon(Icons.more_horiz, size: 22, color: colors.textPrimary),
-      onSelected: (val) {
-        if (val == 'cover') {
-          _setCover(context, roll, photo);
-        } else if (val == 'reset') {
-          _resetRotation(roll, photo);
-        } else if (val == 'left') {
-          _rotateCounterClockwise(roll, photo);
-        } else if (val == 'right') {
-          _rotateClockwise(roll, photo);
-        }
-      },
-      itemBuilder: (ctx) => [
-        PopupMenuItem<String>(
-          value: 'cover',
-          enabled: !isCover,
-          child: Row(
-            children: [
-              Icon(
-                isCover ? Icons.check : Icons.bookmark_add_outlined,
-                size: 18,
-                color: isCover ? colors.textMuted : colors.accentText,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                isCover ? '当前已是胶卷封面' : '设为胶卷封面',
-                style: AppType.base(
-                  color: isCover ? colors.textMuted : colors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (photo.rotation != 0)
-          PopupMenuItem<String>(
-            value: 'reset',
-            child: Row(
-              children: [
-                Icon(Icons.restore, size: 18, color: colors.accentText),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  '${photo.rotation * 90}° 还原',
-                  style: AppType.base(color: colors.textPrimary),
-                ),
-              ],
-            ),
-          ),
-        const PopupMenuDivider(height: 1),
-        PopupMenuItem<String>(
-          value: 'left',
-          child: Row(
-            children: [
-              Icon(
-                Icons.rotate_left_rounded,
-                size: 18,
-                color: colors.textSecondary,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                '向左旋转 90°',
-                style: AppType.base(color: colors.textPrimary),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem<String>(
-          value: 'right',
-          child: Row(
-            children: [
-              Icon(
-                Icons.rotate_right_rounded,
-                size: 18,
-                color: colors.textSecondary,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                '向右旋转 90°',
-                style: AppType.base(color: colors.textPrimary),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // 画布区（翻页、翻页钮、缩放百分比）
-  // ---------------------------------------------------------------------------
-
-  Widget _buildCanvasStack(
-    BuildContext context,
-    FilmRoll currentRoll,
-    List<FilmPhoto> photos,
-    int safeIndex,
-    _CanvasPalette palette,
-    bool compact,
-  ) {
-    final arrowExtent = compact ? AppBreakpoints.minTouch : 40.0;
-
-    return MouseRegion(
-      onEnter: (_) {
-        _exitTimer?.cancel();
-      },
-      onHover: (_) => _onUserInteraction(),
-      onExit: (_) => _scheduleHideOnExit(),
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: _toggleControlsByTap,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Listener(
-              onPointerSignal: (e) =>
-                  _handlePointerSignal(e, photos.length),
-              child: PageView.builder(
-                controller: _pageController,
-                physics: _isZoomed
-                    ? const NeverScrollableScrollPhysics()
-                    : const BouncingScrollPhysics(),
-                itemCount: photos.length,
-                onPageChanged: (index) {
-                  setState(() {
-                    _currentIndex = index;
-                    _isZoomed = false;
-                    _zoomScale = 1.0;
-                    _zoomResetToken++;
-                  });
-                  _onUserInteraction();
-                },
-                itemBuilder: (context, index) {
-                  final p = photos[index];
-                  return _ZoomablePhotoPage(
-                    key: ValueKey(p.id),
-                    photo: p,
-                    isActive: index == safeIndex,
-                    resetToken: _zoomResetToken,
-                    onZoomChanged: (zoomed, scale) {
-                      if (index != safeIndex) return;
-                      final nextScale = zoomed ? scale : 1.0;
-                      if (zoomed != _isZoomed ||
-                          (nextScale - _zoomScale).abs() > 0.001) {
-                        setState(() {
-                          _isZoomed = zoomed;
-                          _zoomScale = nextScale;
-                        });
-                      }
-                    },
-                  );
-                },
-              ),
-            ),
-
-            // 左侧翻页钮
-            if (safeIndex > 0)
-              Positioned(
-                left: 12,
-                child: _buildArrowButton(
-                  context,
-                  palette: palette,
-                  extent: arrowExtent,
-                  icon: Icons.arrow_back_ios_new_rounded,
-                  onTap: _goToPrevious,
-                ),
-              ),
-
-            // 右侧翻页钮
-            if (safeIndex < photos.length - 1)
-              Positioned(
-                right: 12,
-                child: _buildArrowButton(
-                  context,
-                  palette: palette,
-                  extent: arrowExtent,
-                  icon: Icons.arrow_forward_ios_rounded,
-                  onTap: () => _goToNext(photos.length),
-                ),
-              ),
-
-            // 放大百分比（静态显示，无动画）
-            if (_zoomScale > 1.05)
-              Positioned(
-                right: 12,
-                bottom: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: ListView.separated(
+            controller: _stripScrollController,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            itemCount: photos.length,
+            separatorBuilder: (_, __) => const SizedBox(width: _stripItemGap),
+            itemBuilder: (context, index) {
+              final item = photos[index];
+              final isActive = index == activeIndex;
+              return GestureDetector(
+                key: ValueKey('lightbox_thumb_$index'),
+                onTap: () => _goToIndex(index, photos, jump: true),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  width: _stripItemWidth,
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: AppRadius.xsAll,
+                    borderRadius: FilmVaultRadii.xsAll,
+                    border: Border.all(
+                      color: isActive ? accent : chrome.border,
+                      width: isActive ? 2 : 1,
+                    ),
                   ),
-                  child: Text(
-                    '${(_zoomScale * 100).round()}%',
-                    style: AppType.monoXs(color: _overlayTextColor),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildArrowButton(
-    BuildContext context, {
-    required _CanvasPalette palette,
-    required double extent,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return AnimatedOpacity(
-      opacity: _showControls ? 1.0 : 0.0,
-      duration: AppMotion.micro,
-      curve: AppMotion.curve,
-      child: IgnorePointer(
-        ignoring: !_showControls,
-        child: MouseRegion(
-          onEnter: (_) {
-            _exitTimer?.cancel();
-            _hideTimer?.cancel();
-          },
-          onExit: (_) => _startHideTimer(),
-          child: Material(
-            color: Colors.black.withValues(alpha: 0.55),
-            borderRadius: AppRadius.smAll,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: AppRadius.smAll,
-              hoverColor: Colors.white.withValues(alpha: 0.05),
-              child: Container(
-                width: extent,
-                height: extent,
-                decoration: BoxDecoration(
-                  borderRadius: AppRadius.smAll,
-                  border: Border.all(
-                    color: palette.arrowBorder,
-                    width: AppStroke.hairline,
+                  clipBehavior: Clip.antiAlias,
+                  child: Opacity(
+                    opacity: isActive ? 1.0 : 0.62,
+                    child: FilmImage(
+                      key: ValueKey('lightbox_thumb_img_${item.id}'),
+                      path: item.filePath,
+                      fit: BoxFit.cover,
+                      cacheWidth: 160,
+                      quarterTurns: item.rotation,
+                    ),
                   ),
                 ),
-                child: Icon(icon, color: _overlayTextColor, size: 18),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // 底栏（全宽 panel #18181A + 上沿 1px hairline；compact 顶端三档画布切换 + 两列键值对）
-  // ---------------------------------------------------------------------------
-
-  Widget _buildBottomPanel(
-    BuildContext context,
-    AppColors colors,
+  /// 构建有效（非空）的元信息行列表：空字段直接隐藏，严禁出现孤立 `-`
+  List<({String label, String value})> _buildMetaEntries(
     FilmRoll roll,
     FilmPhoto photo,
-    bool compact,
   ) {
-    final frameStr = '#${photo.frameNumber.toString().padLeft(2, '0')}';
-    final hasCapture = photo.captureDate != null;
-    final dateStr = DateFormat('yyyy-MM-dd HH:mm')
-        .format(photo.captureDate ?? photo.importedAt);
-    final cameraModel = roll.cameraModel.trim();
-    final scanner = roll.scanner.trim();
-    final filmLab = roll.filmLab.trim();
-
-    final items = <({String label, String value})>[
-      (label: '底片帧号:', value: frameStr),
-      (label: hasCapture ? '拍摄时间:' : '导入时间:', value: dateStr),
-      (label: '相机:', value: cameraModel.isEmpty ? '—' : cameraModel),
-      (label: '扫描仪:', value: scanner.isEmpty ? '—' : scanner),
-      (label: '冲洗店:', value: filmLab.isEmpty ? '—' : filmLab),
-      (
-        label: '旋转:',
-        value: photo.rotation == 0 ? '—' : '${photo.rotation * 90}°'
-      ),
+    final dateFmt = DateFormat('yyyy-MM-dd');
+    final entries = <({String label, String value})>[
+      (label: '帧号', value: '#${photo.frameNumber.toString().padLeft(2, '0')}'),
+      if (photo.fileName.trim().isNotEmpty)
+        (label: '文件名', value: photo.fileName.trim()),
+      (label: '胶卷型号', value: roll.filmStock.trim()),
+      (label: '画幅', value: roll.format.displayName),
+      (label: '拍摄日期', value: dateFmt.format(roll.startDate)),
+      if (photo.captureDate != null)
+        (label: '抓拍日期', value: dateFmt.format(photo.captureDate!))
+      else
+        (label: '导入时间', value: dateFmt.format(photo.importedAt)),
+      if (roll.cameraModel.trim().isNotEmpty)
+        (label: '相机', value: roll.cameraModel.trim()),
+      if (roll.endLocation.trim().isNotEmpty)
+        (label: '地点', value: roll.endLocation.trim()),
+      if (roll.filmLab.trim().isNotEmpty)
+        (label: '冲洗店', value: roll.filmLab.trim()),
+      if (roll.scanner.trim().isNotEmpty)
+        (label: '扫描仪', value: roll.scanner.trim()),
+      if (photo.focalLength != null && photo.focalLength!.trim().isNotEmpty)
+        (label: '焦段', value: photo.focalLength!.trim()),
+      if (photo.aperture != null && photo.aperture!.trim().isNotEmpty)
+        (label: '光圈', value: photo.aperture!.trim()),
+      if (photo.shutterSpeed != null && photo.shutterSpeed!.trim().isNotEmpty)
+        (label: '快门', value: photo.shutterSpeed!.trim()),
+      if (photo.notes != null && photo.notes!.trim().isNotEmpty)
+        (label: '单张备注', value: photo.notes!.trim()),
+      if (roll.notes.trim().isNotEmpty)
+        (label: '整卷备注', value: roll.notes.trim()),
     ];
-    final leftItems = items.sublist(0, 3);
-    final rightItems = items.sublist(3, 6);
-
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(
-          top: BorderSide(color: colors.border, width: AppStroke.hairline),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (compact) _buildCompactCanvasSwitcher(colors),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _buildMetaColumn(colors, leftItems)),
-                const SizedBox(width: AppSpacing.xl),
-                Expanded(child: _buildMetaColumn(colors, rightItems)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    return entries;
   }
 
-  Widget _buildMetaColumn(
-    AppColors colors,
-    List<({String label, String value})> items,
-  ) {
+  Widget _buildInfoContent({
+    required _LightboxChrome chrome,
+    required FilmRoll roll,
+    required FilmPhoto photo,
+    required String keyPrefix,
+    VoidCallback? onClose,
+  }) {
+    final entries = _buildMetaEntries(roll, photo);
     return Column(
-      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final item in items)
-          SizedBox(
-            height: 26,
-            child: Row(
-              children: [
-                Text(
-                  item.label,
-                  style: AppType.xs(color: colors.textSecondary),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    item.value,
-                    textAlign: TextAlign.right,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.monoSm(color: colors.textPrimary),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildCompactCanvasSwitcher(AppColors colors) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          height: 48,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 10),
           child: Row(
             children: [
-              for (final mode in _CanvasBackdrop.values)
-                Expanded(child: _buildCompactCanvasSegment(colors, mode)),
+              Expanded(
+                child: Text(
+                  '底片信息',
+                  style: FilmVaultType.sectionTitle(color: chrome.fgPrimary),
+                ),
+              ),
+              if (onClose != null)
+                IconButton(
+                  tooltip: '关闭信息面板',
+                  onPressed: onClose,
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size.square(FilmVaultSpacing.minTouch),
+                    maximumSize: const Size.square(FilmVaultSpacing.minTouch),
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: chrome.fgSecondary,
+                  ),
+                ),
             ],
           ),
         ),
-        Container(height: 1, color: colors.border),
+        Divider(height: 1, thickness: 1, color: chrome.border),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            itemCount: entries.length,
+            separatorBuilder: (_, __) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Divider(height: 1, thickness: 1, color: chrome.border),
+            ),
+            itemBuilder: (_, i) {
+              final e = entries[i];
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    key: ValueKey('${keyPrefix}_label_$i'),
+                    width: 68,
+                    child: Text(
+                      e.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: FilmVaultType.caption(color: chrome.fgTertiary)
+                          .copyWith(fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      e.value,
+                      key: ValueKey('${keyPrefix}_value_$i'),
+                      style: FilmVaultType.mono(
+                        fontSize: 12,
+                        color: chrome.fgPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildCompactCanvasSegment(AppColors colors, _CanvasBackdrop mode) {
-    final palette = _paletteOf(mode);
-    final selected = _canvasMode == mode;
-    return Tooltip(
-      message: '${palette.label}画布（B 键切换）',
-      child: Material(
-        color: selected
-            ? colors.accent.withValues(alpha: 0.14)
-            : Colors.transparent,
-        child: InkWell(
-          onTap: () => _setCanvasMode(mode),
-          hoverColor: Colors.white.withValues(alpha: 0.05),
-          child: SizedBox(
-            height: 48,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+  Widget _buildDesktopInfoPanel({
+    required _LightboxChrome chrome,
+    required FilmRoll roll,
+    required FilmPhoto photo,
+  }) {
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          key: const ValueKey('lightbox_info_panel'),
+          width: _infoPanelWidth,
+          decoration: BoxDecoration(
+            color: chrome.panelBg,
+            border: Border(left: BorderSide(color: chrome.border, width: 1)),
+          ),
+          child: SafeArea(
+            left: false,
+            child: _buildInfoContent(
+              chrome: chrome,
+              roll: roll,
+              photo: photo,
+              keyPrefix: 'lightbox_meta',
+              onClose: () => setState(() => _showInfoPanel = false),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showMobileInfoSheet(
+    BuildContext context,
+    FilmRoll roll,
+    FilmPhoto photo,
+  ) {
+    final backdrop = FilmVaultTokens.lightboxBackdrops[_backdropIndex].color;
+    final chrome = _LightboxChrome.fromBackdrop(backdrop);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      isScrollControlled: true,
+      builder: (sheetCtx) {
+        return ClipRRect(
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(FilmVaultRadii.rLg),
+          ),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: Container(
+              key: const ValueKey('lightbox_info_sheet'),
+              height: MediaQuery.sizeOf(sheetCtx).height * 0.52,
+              decoration: BoxDecoration(
+                color: chrome.panelBg,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(FilmVaultRadii.rLg),
+                ),
+                border: Border(top: BorderSide(color: chrome.border, width: 1)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
                   children: [
-                    Icon(
-                      palette.icon,
-                      size: 14,
-                      color: selected
-                          ? colors.accentText
-                          : colors.textSecondary,
+                    Container(
+                      margin: const EdgeInsets.only(top: 10, bottom: 2),
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: chrome.fgTertiary.withValues(alpha: 0.45),
+                        borderRadius: FilmVaultRadii.fullAll,
+                      ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      palette.label,
-                      style: AppType.xs(
-                        color: selected
-                            ? colors.accentText
-                            : colors.textSecondary,
-                      ).copyWith(
-                        fontWeight: selected
-                            ? AppType.wSemiBold
-                            : AppType.wRegular,
+                    Expanded(
+                      child: _buildInfoContent(
+                        chrome: chrome,
+                        roll: roll,
+                        photo: photo,
+                        keyPrefix: 'lightbox_sheet_meta',
+                        onClose: () => Navigator.of(sheetCtx).pop(),
                       ),
                     ),
                   ],
                 ),
-                if (selected)
-                  Positioned(
-                    bottom: 0,
-                    child: Container(width: 24, height: 2, color: colors.accent),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showMobileActionsSheet(
+    BuildContext context, {
+    required _LightboxChrome chrome,
+    required FilmRoll roll,
+    required FilmPhoto photo,
+    required Color accent,
+    required Color accentText,
+  }) {
+    final isCover = roll.coverPhotoPath == photo.filePath;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (sheetCtx, setSheetState) {
+            final liveChrome = _LightboxChrome.fromBackdrop(
+              FilmVaultTokens.lightboxBackdrops[_backdropIndex].color,
+            );
+            return Container(
+              key: const ValueKey('lightbox_actions_sheet'),
+              decoration: BoxDecoration(
+                color: liveChrome.panelBg,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(FilmVaultRadii.rLg),
+                ),
+                border: Border(
+                  top: BorderSide(color: liveChrome.border, width: 1),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            color: liveChrome.fgTertiary.withValues(alpha: 0.45),
+                            borderRadius: FilmVaultRadii.fullAll,
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Text(
+                            '画布背景',
+                            style: FilmVaultType.caption(
+                              color: liveChrome.fgSecondary,
+                            ),
+                          ),
+                          const Spacer(),
+                          for (var i = 0;
+                              i < FilmVaultTokens.lightboxBackdrops.length;
+                              i++) ...[
+                            if (i > 0) const SizedBox(width: 10),
+                            _BackdropDot(
+                              label: FilmVaultTokens.lightboxBackdrops[i].label,
+                              color: FilmVaultTokens.lightboxBackdrops[i].color,
+                              selected: _backdropIndex == i,
+                              ringColor: accent,
+                              outlineColor: liveChrome.border,
+                              size: 26,
+                              onTap: () {
+                                setState(() => _backdropIndex = i);
+                                setSheetState(() {});
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: liveChrome.border,
+                      ),
+                      _SheetActionRow(
+                        icon: isCover
+                            ? Icons.star_rounded
+                            : Icons.star_border_rounded,
+                        label: isCover ? '当前封面' : '设为封面',
+                        color: isCover ? accentText : liveChrome.fgPrimary,
+                        onTap: () {
+                          Navigator.of(sheetCtx).pop();
+                          _setAsCover(roll, photo);
+                        },
+                      ),
+                      _SheetActionRow(
+                        icon: Icons.rotate_left_rounded,
+                        label: '左旋 90°',
+                        color: liveChrome.fgPrimary,
+                        onTap: () {
+                          Navigator.of(sheetCtx).pop();
+                          _rotatePhoto(roll, photo, -1);
+                        },
+                      ),
+                      _SheetActionRow(
+                        icon: Icons.rotate_right_rounded,
+                        label: '右旋 90°',
+                        color: liveChrome.fgPrimary,
+                        onTap: () {
+                          Navigator.of(sheetCtx).pop();
+                          _rotatePhoto(roll, photo, 1);
+                        },
+                      ),
+                      if (_currentScale > 1.02)
+                        _SheetActionRow(
+                          icon: Icons.zoom_out_map_rounded,
+                          label: '还原缩放 (100%)',
+                          color: liveChrome.fgPrimary,
+                          onTap: () {
+                            Navigator.of(sheetCtx).pop();
+                            _resetZoom(photo);
+                          },
+                        ),
+                    ],
                   ),
-              ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _HudIconButton extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final Color color;
+  final double extent;
+  final VoidCallback onTap;
+
+  const _HudIconButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.color,
+    required this.extent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: FilmVaultRadii.xsAll,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: FilmVaultRadii.xsAll,
+          child: SizedBox(
+            width: extent,
+            height: extent,
+            child: Icon(icon, size: 20, color: color),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BackdropDot extends StatelessWidget {
+  final String label;
+  final Color color;
+  final bool selected;
+  final Color ringColor;
+  final Color outlineColor;
+  final double size;
+  final VoidCallback onTap;
+
+  const _BackdropDot({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.ringColor,
+    required this.outlineColor,
+    this.size = 18,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: '画布背景：$label',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: size + 4,
+          height: size + 4,
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? ringColor : Colors.transparent,
+              width: 1.8,
+            ),
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(color: outlineColor, width: 1),
             ),
           ),
         ),
@@ -1154,77 +1290,70 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
   }
 }
 
-/// 独立缩放页：确保 PageView 每页拥有各自独立的 TransformationController，互不干扰
-class _ZoomablePhotoPage extends StatefulWidget {
-  final FilmPhoto photo;
-  final bool isActive;
-  final int resetToken;
-  final void Function(bool zoomed, double scale) onZoomChanged;
+class _NavArrowButton extends StatelessWidget {
+  final _LightboxChrome chrome;
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
 
-  const _ZoomablePhotoPage({
+  const _NavArrowButton({
     super.key,
-    required this.photo,
-    required this.isActive,
-    required this.resetToken,
-    required this.onZoomChanged,
+    required this.chrome,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
   });
 
   @override
-  State<_ZoomablePhotoPage> createState() => _ZoomablePhotoPageState();
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: chrome.hudBg,
+        shape: CircleBorder(side: BorderSide(color: chrome.border, width: 1)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(icon, size: 24, color: chrome.fgPrimary),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _ZoomablePhotoPageState extends State<_ZoomablePhotoPage> {
-  final TransformationController _controller = TransformationController();
-  bool _isZoomed = false;
+class _SheetActionRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
 
-  @override
-  void didUpdateWidget(covariant _ZoomablePhotoPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.resetToken != oldWidget.resetToken ||
-        widget.photo.rotation != oldWidget.photo.rotation ||
-        (!widget.isActive && oldWidget.isActive)) {
-      if (_controller.value != Matrix4.identity()) {
-        _controller.value = Matrix4.identity();
-      }
-      if (_isZoomed) {
-        _isZoomed = false;
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  const _SheetActionRow({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
-    final maxCacheWidth =
-        (mq.size.width * mq.devicePixelRatio * 2.5).round().clamp(1920, 4096);
-
-    return Center(
-      child: InteractiveViewer(
-        transformationController: _controller,
-        panEnabled: true,
-        minScale: 0.8,
-        maxScale: 4.0,
-        onInteractionUpdate: (_) {
-          final scale = _controller.value.getMaxScaleOnAxis();
-          final zoomedNow = scale > 1.05;
-          if (zoomedNow != _isZoomed || zoomedNow) {
-            _isZoomed = zoomedNow;
-            widget.onZoomChanged(zoomedNow, scale);
-          }
-        },
-        child: RotatedBox(
-          quarterTurns: widget.photo.rotation,
-          child: FilmImage(
-            path: widget.photo.filePath,
-            fit: BoxFit.contain,
-            cacheWidth: maxCacheWidth,
-          ),
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 48,
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: 12),
+            Text(
+              label,
+              style: FilmVaultType.body(desktop: false, color: color)
+                  .copyWith(fontWeight: FontWeight.w500),
+            ),
+          ],
         ),
       ),
     );

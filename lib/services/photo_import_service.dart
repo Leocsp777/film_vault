@@ -8,11 +8,35 @@ import '../utils/file_saver_stub.dart'
     if (dart.library.io) '../utils/file_saver_io.dart'
     if (dart.library.html) '../utils/file_saver_web.dart'
     if (dart.library.js_interop) '../utils/file_saver_web.dart';
+import '../utils/path_probe_stub.dart'
+    if (dart.library.io) '../utils/path_probe_io.dart';
 import 'storage_service.dart';
 
 enum ImportSource {
   gallery, // 系统相册
   files,   // 文件管理器
+}
+
+/// 按路径批量导入（桌面拖拽）的结果：实际导入数量、跳过（非图片/目录）与写入失败明细
+class ImportFromPathsResult {
+  final List<FilmPhoto> importedPhotos;
+  final List<String> skippedPaths;
+  final List<String> failedPaths;
+  final List<String> failedDetails;
+
+  const ImportFromPathsResult({
+    this.importedPhotos = const [],
+    this.skippedPaths = const [],
+    this.failedPaths = const [],
+    this.failedDetails = const [],
+  });
+
+  int get importedCount => importedPhotos.length;
+  int get skippedCount => skippedPaths.length;
+  int get failedCount => failedPaths.length;
+  bool get hasFailures => failedPaths.isNotEmpty;
+  bool get isEmpty =>
+      importedPhotos.isEmpty && skippedPaths.isEmpty && failedPaths.isEmpty;
 }
 
 class PhotoImportException implements Exception {
@@ -37,6 +61,26 @@ class PhotoImportService {
     'heic',
     'webp',
   ];
+
+  /// 桌面拖拽 / 按路径批量导入允许的图片扩展名（大小写不敏感）
+  static const List<String> pathImportExtensions = [
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'tif',
+    'tiff',
+    'heic',
+    'heif',
+    'bmp',
+  ];
+
+  /// 判断路径扩展名是否属于可导入的图片格式（大小写不敏感）
+  static bool isSupportedImagePath(String path) {
+    final ext = p.extension(path.trim()).replaceFirst('.', '').toLowerCase();
+    if (ext.isEmpty) return false;
+    return pathImportExtensions.contains(ext);
+  }
 
   final StorageService _storageService;
   final ImagePicker _imagePicker;
@@ -85,6 +129,86 @@ class PhotoImportService {
       filePaths: validPaths,
       rollId: rollId,
       startingFrameNumber: startingFrameNumber,
+    );
+  }
+
+  /// 按本地文件路径批量导入（桌面拖拽导入）。
+  ///
+  /// - 自动过滤非图片扩展名与目录，被忽略的路径记入 [ImportFromPathsResult.skippedPaths]；
+  /// - 复用 [savePhotoFile] 落盘存储与连续帧号分配（从 [startingFrameNumber] 起顺延）；
+  /// - 单个文件写入失败不中断其余文件，失败明细记入 [ImportFromPathsResult.failedPaths]。
+  Future<ImportFromPathsResult> importPhotosFromPaths(
+    String rollId,
+    List<String> paths, {
+    int startingFrameNumber = 1,
+  }) async {
+    if (paths.isEmpty) return const ImportFromPathsResult();
+
+    final skippedPaths = <String>[];
+    final candidates = <String>[];
+    for (final raw in paths) {
+      final path = raw.trim();
+      if (path.isEmpty) {
+        skippedPaths.add(raw);
+        continue;
+      }
+      if (!isSupportedImagePath(path)) {
+        skippedPaths.add(path);
+        continue;
+      }
+      if (await isDirectoryPath(path)) {
+        skippedPaths.add(path);
+        continue;
+      }
+      candidates.add(path);
+    }
+
+    if (candidates.isEmpty) {
+      return ImportFromPathsResult(skippedPaths: skippedPaths);
+    }
+
+    final importedPhotos = <FilmPhoto>[];
+    final failedPaths = <String>[];
+    final failedDetails = <String>[];
+    int currentFrame = startingFrameNumber;
+    final effectiveBaseDir = await _storageService.getEffectiveStoragePath();
+
+    for (final srcPath in candidates) {
+      try {
+        final originalName = p.basename(srcPath);
+        final photoId = _uuid.v4();
+
+        final savedPath = await savePhotoFile(
+          srcPath,
+          rollId,
+          currentFrame,
+          photoId,
+          baseDir: effectiveBaseDir,
+        );
+
+        importedPhotos.add(
+          FilmPhoto(
+            id: photoId,
+            rollId: rollId,
+            filePath: savedPath,
+            fileName: originalName,
+            frameNumber: currentFrame,
+            importedAt: DateTime.now(),
+          ),
+        );
+        currentFrame++;
+      } catch (e) {
+        debugPrint('Failed to save dropped photo $srcPath: $e');
+        failedPaths.add(srcPath);
+        failedDetails.add('${p.basename(srcPath)}: $e');
+      }
+    }
+
+    return ImportFromPathsResult(
+      importedPhotos: importedPhotos,
+      skippedPaths: skippedPaths,
+      failedPaths: failedPaths,
+      failedDetails: failedDetails,
     );
   }
 

@@ -49,7 +49,7 @@ class FilmVaultApp extends StatelessWidget {
       selector: (_, settings) => settings.themeMode,
       builder: (context, themeMode, _) {
         return MaterialApp(
-          title: 'FilmVault 胶卷档案',
+          title: 'FilmVault',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,

@@ -509,6 +509,39 @@ class VaultProvider extends ChangeNotifier {
     return newPhotos.length;
   }
 
+  /// 按本地路径批量导入底片（桌面拖拽导入）。
+  ///
+  /// 复用现有落盘存储、帧号顺延、首张自动设为封面及元数据原子写入逻辑；
+  /// 返回实际导入数量与跳过 / 失败明细。胶卷不存在或路径为空时安全返回空结果。
+  Future<ImportFromPathsResult> importPhotosFromPaths(
+    String rollId,
+    List<String> paths,
+  ) async {
+    final rollIndex = _rolls.indexWhere((r) => r.id == rollId);
+    if (rollIndex == -1 || paths.isEmpty) {
+      return const ImportFromPathsResult();
+    }
+
+    final roll = _rolls[rollIndex];
+    final maxFrame = roll.photos.fold<int>(
+      0,
+      (maxVal, photo) => photo.frameNumber > maxVal ? photo.frameNumber : maxVal,
+    );
+
+    final result = await _importService.importPhotosFromPaths(
+      rollId,
+      paths,
+      startingFrameNumber: maxFrame + 1,
+    );
+
+    if (result.importedPhotos.isNotEmpty) {
+      final currentIndex = _rolls.indexWhere((r) => r.id == rollId);
+      if (currentIndex == -1) return result;
+      await _appendImportedPhotos(currentIndex, result.importedPhotos);
+    }
+    return result;
+  }
+
   /// 删除单张照片（同时物理清理底片库内的受管文件）
   Future<void> deletePhoto({
     required String rollId,

@@ -6,14 +6,20 @@ import '../models/user_camera.dart';
 import '../providers/vault_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/add_camera_dialog.dart';
+import '../widgets/camera_card.dart' show cameraFormatIcon;
 import '../widgets/film_card.dart';
 import '../widgets/film_image.dart';
 import '../widgets/import_source_dialog.dart';
+import '../widgets/vault_shell.dart';
 import 'new_roll_sheet.dart';
 import 'photo_viewer_screen.dart';
 import 'roll_detail_screen.dart';
 
-/// 相机详情与底片浏览页面
+/// 相机详情页（「光学画册 · 策展印样台」）
+///
+/// - 顶部 Hero 头部：画幅铭牌图标 + 品牌眉标 / 型号 / 画幅标签
+///   + 双 KPI（卷胶片 / 张底片，中文 + 等宽数字）+ 钴蓝主按钮「+ 为此机装卷」+ 编辑 / 删除
+/// - 2 段视图「底片」｜「胶卷」（带计数）：底片网格点开灯箱；胶卷复用双形态胶卷卡
 class CameraDetailScreen extends StatefulWidget {
   final UserCamera camera;
 
@@ -27,8 +33,6 @@ class CameraDetailScreen extends StatefulWidget {
 }
 
 class _CameraDetailScreenState extends State<CameraDetailScreen> {
-  static const Color _badgeTextColor = Color(0xFFEAEAEA);
-
   // 0: 底片, 1: 胶卷
   int _selectedTab = 0;
 
@@ -36,13 +40,12 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   Widget build(BuildContext context) {
     return Consumer<VaultProvider>(
       builder: (context, provider, child) {
-        final colors = AppTheme.of(context);
+        final tokens = FilmVaultTokens.of(context);
         // 获取最新相机数据（支持编辑后同步）
         final currentCamera = provider.cameras.firstWhere(
           (c) => c.id == widget.camera.id,
           orElse: () => widget.camera,
         );
-
         final rolls = provider.getRollsByCamera(
           currentCamera.name,
           fullName: currentCamera.fullName,
@@ -55,27 +58,182 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
         );
 
         final width = MediaQuery.sizeOf(context).width;
-        final compact = width < AppBreakpoints.compactMax;
-        final expanded = width >= AppBreakpoints.expandedMin;
-        final hPad = compact ? AppSpacing.lg : AppSpacing.xl;
+        final bp = VaultBreakpoint.fromWidth(width);
+        final compact = bp.isMobile;
+        final desktop = width >= FilmVaultBreakpoints.desktopMin;
+        final hPad = bp.pagePadding;
 
         return Scaffold(
-          backgroundColor: colors.bg,
-          appBar: AppBar(
-            backgroundColor: colors.bg,
-            surfaceTintColor: Colors.transparent,
-            toolbarHeight: compact ? 56 : 48,
-            title: Text(
-              currentCamera.fullName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.lg(desktop: !compact, color: colors.textPrimary),
+          backgroundColor: tokens.bgCanvas,
+          body: SafeArea(
+            top: true,
+            bottom: false,
+            child: Column(
+              children: [
+                _buildTopBar(
+                  context,
+                  tokens,
+                  provider,
+                  currentCamera,
+                  compact: compact,
+                  desktop: desktop,
+                  hPad: hPad,
+                ),
+                Expanded(
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          hPad,
+                          compact ? 4 : 8,
+                          hPad,
+                          0,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: _buildHero(
+                            context,
+                            tokens,
+                            currentCamera,
+                            rolls.length,
+                            photoItems.length,
+                            compact: compact,
+                          ),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          hPad,
+                          compact ? 14 : 18,
+                          hPad,
+                          compact ? 12 : 14,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: _buildSegmented(
+                            tokens,
+                            photoCount: photoItems.length,
+                            rollCount: rolls.length,
+                            compact: compact,
+                          ),
+                        ),
+                      ),
+                      if (_selectedTab == 0)
+                        ..._buildPhotosSection(
+                          context,
+                          tokens,
+                          photoItems,
+                          rolls,
+                          currentCamera,
+                          compact: compact,
+                          expanded: bp.isSidebar,
+                          hPad: hPad,
+                        )
+                      else
+                        ..._buildRollsSection(
+                          context,
+                          tokens,
+                          provider,
+                          rolls,
+                          currentCamera,
+                          compact: compact,
+                          desktop: desktop,
+                          hPad: hPad,
+                          width: width,
+                        ),
+                      SliverToBoxAdapter(
+                        child: SizedBox(height: compact ? 24 : 32),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            actions: [
+          ),
+        );
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 顶栏：返回 + 页面标题 + 编辑 / 删除
+  // ---------------------------------------------------------------------------
+
+  Widget _buildTopBar(
+    BuildContext context,
+    FilmVaultTokens tokens,
+    VaultProvider provider,
+    UserCamera camera, {
+    required bool compact,
+    required bool desktop,
+    required double hPad,
+  }) {
+    final inset = (hPad - 8).clamp(4.0, double.infinity);
+    return SizedBox(
+      height: 56,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(inset, 0, inset, 0),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: '返回',
+              onPressed: () => Navigator.of(context).maybePop(),
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(44),
+                maximumSize: const Size.square(44),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: Icon(
+                Icons.arrow_back_rounded,
+                size: 20,
+                color: tokens.textPrimary,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                '相机详情',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: FilmVaultType.sectionTitle(color: tokens.textSecondary),
+              ),
+            ),
+            if (desktop)
+              Tooltip(
+                message: '编辑相机',
+                child: OutlinedButton.icon(
+                  onPressed: () =>
+                      AddCameraDialog.show(context, camera: camera),
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    size: 15,
+                    color: tokens.textSecondary,
+                  ),
+                  label: Text(
+                    '编辑相机',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 18 / 13,
+                      fontWeight: FontWeight.w500,
+                      color: tokens.textPrimary,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: tokens.bgSurface,
+                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    side: BorderSide(color: tokens.borderDefault, width: 1),
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(FilmVaultRadii.rSm),
+                    ),
+                  ),
+                ),
+              )
+            else
               IconButton(
                 tooltip: '编辑相机',
                 onPressed: () =>
-                    AddCameraDialog.show(context, camera: currentCamera),
+                    AddCameraDialog.show(context, camera: camera),
                 style: IconButton.styleFrom(
                   minimumSize: const Size.square(44),
                   maximumSize: const Size.square(44),
@@ -85,357 +243,336 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                 icon: Icon(
                   Icons.edit_outlined,
                   size: 20,
-                  color: colors.textPrimary,
+                  color: tokens.textPrimary,
                 ),
               ),
-              IconButton(
-                tooltip: '删除相机',
-                onPressed: () =>
-                    _confirmDeleteCamera(context, provider, currentCamera),
-                style: IconButton.styleFrom(
-                  minimumSize: const Size.square(44),
-                  maximumSize: const Size.square(44),
-                  padding: EdgeInsets.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                icon: Icon(
-                  Icons.delete_outline,
-                  size: 20,
-                  color: colors.danger,
-                ),
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: '删除相机',
+              onPressed: () =>
+                  _confirmDeleteCamera(context, provider, camera),
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(44),
+                maximumSize: const Size.square(44),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              const SizedBox(width: AppSpacing.xs),
-            ],
-          ),
-          body: CustomScrollView(
-            slivers: [
-              // 1. 全宽平铺头部区
-              SliverToBoxAdapter(
-                child: _buildHeader(
-                  context,
-                  colors,
-                  currentCamera,
-                  rolls.length,
-                  photoItems.length,
-                  compact: compact,
-                  hPad: hPad,
-                ),
+              icon: Icon(
+                Icons.delete_outline,
+                size: 20,
+                color: tokens.danger,
               ),
-
-              // 2. 下划线式分段 Tab
-              SliverToBoxAdapter(
-                child: _buildTabBar(
-                  context,
-                  colors,
-                  photoItems.length,
-                  rolls.length,
-                  compact: compact,
-                  hPad: hPad,
-                ),
-              ),
-
-              // 3. 内容区
-              if (_selectedTab == 0)
-                ..._buildPhotosSection(
-                  context,
-                  photoItems,
-                  rolls,
-                  currentCamera,
-                  compact: compact,
-                  expanded: expanded,
-                  hPad: hPad,
-                )
-              else
-                ..._buildRollsSection(
-                  context,
-                  provider,
-                  rolls,
-                  currentCamera,
-                  compact: compact,
-                  expanded: expanded,
-                  hPad: hPad,
-                ),
-
-              SliverToBoxAdapter(
-                child: SizedBox(height: compact ? AppSpacing.xl : AppSpacing.xxl),
-              ),
-            ],
-          ),
-        );
-      },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   // ---------------------------------------------------------------------------
-  // 全宽平铺头部区（下沿 1px hairline，左 64×64 头像区 + 右机型名 / 色点 / 统计）
+  // Hero 头部
   // ---------------------------------------------------------------------------
 
-  Widget _buildHeader(
+  Widget _buildHero(
     BuildContext context,
-    AppColors colors,
+    FilmVaultTokens tokens,
     UserCamera camera,
     int rollCount,
     int photoCount, {
     required bool compact,
-    required double hPad,
   }) {
-    final format = camera.format?.trim() ?? '';
-    final brand = camera.brand?.trim() ?? '';
-    final subtitle = brand.isEmpty ? '相机机身' : brand;
+    final brand = (camera.brand ?? '').trim();
+    final format = (camera.format ?? '').trim();
+    final eyebrow = brand.isNotEmpty ? brand.toUpperCase() : '相机机身';
+    final title = camera.name.trim().isEmpty ? camera.fullName : camera.name.trim();
 
-    return Container(
-      padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: colors.bg,
-        border: Border(
-          bottom: BorderSide(color: colors.border, width: AppStroke.hairline),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: colors.surfaceVariant,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              border: Border.all(
-                color: colors.border,
-                width: AppStroke.hairline,
-              ),
-            ),
-            child: Icon(
-              Icons.photo_camera_outlined,
-              size: 28,
-              color: colors.textSecondary,
-            ),
+    final identity = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: tokens.bgSurfaceSubtle,
+            borderRadius: FilmVaultRadii.mdAll,
+            border: Border.all(color: tokens.borderSubtle, width: 1),
           ),
-          const SizedBox(width: AppSpacing.lg),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        camera.fullName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.lg(
-                          desktop: !compact,
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    if (format.isNotEmpty) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceVariant,
-                          borderRadius: AppRadius.xsAll,
-                          border: Border.all(
-                            color: colors.border,
-                            width: AppStroke.hairline,
-                          ),
-                        ),
-                        child: Text(
-                          format,
-                          style: AppType.monoXs(color: colors.textSecondary),
-                        ),
-                      ),
-                    ],
-                  ],
+          child: Icon(
+            cameraFormatIcon(format),
+            size: 26,
+            color: tokens.textPrimary,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                eyebrow,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: FilmVaultType.microMono(
+                  color: tokens.textTertiary,
+                  letterSpacing: 0.8,
                 ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: FilmVaultType.displayTitle(
+                  desktop: !compact,
+                  color: tokens.textPrimary,
+                ),
+              ),
+              if (format.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: colors.brandTextColorForStock(camera.fullName),
-                        shape: BoxShape.circle,
-                      ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.bgSurfaceSubtle,
+                    borderRadius: FilmVaultRadii.xsAll,
+                  ),
+                  child: Text(
+                    format,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 15 / 11,
+                      fontWeight: FontWeight.w500,
+                      color: tokens.textSecondary,
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.sm(
-                          desktop: !compact,
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.md,
-                  runSpacing: AppSpacing.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      '胶卷 $rollCount 卷',
-                      style: AppType.monoSm(color: colors.textPrimary),
-                    ),
-                    Text(
-                      '底片 $photoCount 张',
-                      style: AppType.monoSm(color: colors.textMuted),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => NewRollSheet.show(
-                        context,
-                        initialCameraModel: camera.name,
-                      ),
-                      icon: Icon(Icons.add, size: 16, color: colors.accentText),
-                      label: Text(
-                        '为此机装卷',
-                        style: AppType.sm(
-                          desktop: !compact,
-                          color: colors.accentText,
-                          fontWeight: AppType.wMedium,
-                        ),
-                      ),
-                      style: TextButton.styleFrom(
-                        minimumSize: Size(
-                          compact ? 48 : 0,
-                          compact ? 48 : 32,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppRadius.smAll,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ],
+            ],
+          ),
+        ),
+      ],
+    );
+
+    Widget kpi(String keyName, int value, String label) {
+      return Column(
+        key: ValueKey(keyName),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '$value',
+            maxLines: 1,
+            style: FilmVaultType.mono(
+              fontSize: 22,
+              height: 28 / 22,
+              fontWeight: FontWeight.w700,
+              color: tokens.textPrimary,
+              letterSpacing: -0.4,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 12,
+              height: 16 / 12,
+              fontWeight: FontWeight.w500,
+              color: tokens.textTertiary,
             ),
           ),
         ],
-      ),
+      );
+    }
+
+    final kpis = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        kpi('camera_detail_kpi_rolls', rollCount, '卷胶片'),
+        const SizedBox(width: 28),
+        kpi('camera_detail_kpi_photos', photoCount, '张底片'),
+      ],
     );
-  }
 
-  // ---------------------------------------------------------------------------
-  // 下划线式分段 Tab（高 40 指针 / 48 触控，选中 2px accent 下划线）
-  // ---------------------------------------------------------------------------
-
-  Widget _buildTabBar(
-    BuildContext context,
-    AppColors colors,
-    int photoCount,
-    int rollCount, {
-    required bool compact,
-    required double hPad,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.bg,
-        border: Border(
-          bottom: BorderSide(color: colors.border, width: AppStroke.hairline),
+    final primary = ElevatedButton.icon(
+      key: const ValueKey('camera_detail_add_roll_button'),
+      onPressed: () => NewRollSheet.show(
+        context,
+        initialCameraModel: camera.name,
+      ),
+      icon: Icon(Icons.add, size: 16, color: tokens.textOnAccent),
+      label: const Text('为此机装卷'),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: tokens.accentBg,
+        foregroundColor: tokens.textOnAccent,
+        elevation: 0,
+        minimumSize: Size(0, compact ? 44 : 38),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(FilmVaultRadii.rSm),
+        ),
+        textStyle: const TextStyle(
+          fontSize: 13.5,
+          height: 20 / 13.5,
+          fontWeight: FontWeight.w600,
         ),
       ),
-      padding: EdgeInsets.symmetric(horizontal: hPad),
-      child: Row(
-        children: [
-          _buildTabItem(
-            colors,
-            label: '底片',
-            count: photoCount,
-            selected: _selectedTab == 0,
-            compact: compact,
-            onTap: () => setState(() => _selectedTab = 0),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          _buildTabItem(
-            colors,
-            label: '胶卷',
-            count: rollCount,
-            selected: _selectedTab == 1,
-            compact: compact,
-            onTap: () => setState(() => _selectedTab = 1),
-          ),
-        ],
+    );
+
+    return Container(
+      key: const ValueKey('camera_detail_hero'),
+      decoration: tokens.cardDecoration(radius: FilmVaultRadii.rMd),
+      padding: EdgeInsets.all(compact ? 16 : 24),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 640) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                identity,
+                const SizedBox(height: 14),
+                Row(children: [kpis]),
+                const SizedBox(height: 16),
+                SizedBox(width: double.infinity, child: primary),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: identity),
+              const SizedBox(width: 20),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(color: tokens.borderSubtle, width: 1),
+                    right: BorderSide(color: tokens.borderSubtle, width: 1),
+                  ),
+                ),
+                child: kpis,
+              ),
+              const SizedBox(width: 20),
+              primary,
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildTabItem(
-    AppColors colors, {
+  // ---------------------------------------------------------------------------
+  // 2 段视图切换：「底片」｜「胶卷」（带计数）
+  // ---------------------------------------------------------------------------
+
+  Widget _buildSegmented(
+    FilmVaultTokens tokens, {
+    required int photoCount,
+    required int rollCount,
+    required bool compact,
+  }) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: tokens.bgSurfaceSubtle,
+            borderRadius: BorderRadius.circular(FilmVaultRadii.rSm),
+            border: Border.all(color: tokens.borderSubtle, width: 1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildSegmentButton(
+                tokens,
+                buttonKey: const ValueKey('camera_detail_tab_photos'),
+                label: '底片',
+                count: photoCount,
+                selected: _selectedTab == 0,
+                compact: compact,
+                onTap: () => setState(() => _selectedTab = 0),
+              ),
+              const SizedBox(width: 2),
+              _buildSegmentButton(
+                tokens,
+                buttonKey: const ValueKey('camera_detail_tab_rolls'),
+                label: '胶卷',
+                count: rollCount,
+                selected: _selectedTab == 1,
+                compact: compact,
+                onTap: () => setState(() => _selectedTab = 1),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSegmentButton(
+    FilmVaultTokens tokens, {
+    required Key buttonKey,
     required String label,
     required int count,
     required bool selected,
     required bool compact,
     required VoidCallback onTap,
   }) {
-    final height = compact ? 48.0 : 40.0;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        hoverColor: colors.isDark
-            ? Colors.white.withValues(alpha: 0.04)
-            : Colors.black.withValues(alpha: 0.03),
-        child: SizedBox(
-          height: height,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      label,
-                      style: AppType.base(
-                        desktop: !compact,
-                        color: selected
-                            ? colors.textPrimary
-                            : colors.textSecondary,
-                      ).copyWith(
-                        fontWeight: selected
-                            ? AppType.wSemiBold
-                            : AppType.wMedium,
-                      ),
+    final radius = BorderRadius.circular(FilmVaultRadii.rXs);
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        key: buttonKey,
+        color: selected ? tokens.bgSurfaceElevated : Colors.transparent,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          hoverColor: tokens.bgSurfaceHover,
+          child: SizedBox(
+            height: compact ? 44 : 34,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 18 / 13,
+                      fontWeight:
+                          selected ? FontWeight.w600 : FontWeight.w500,
+                      color: selected
+                          ? tokens.textPrimary
+                          : tokens.textSecondary,
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '$count',
-                      style: AppType.monoSm(
-                        color: selected
-                            ? colors.textPrimary
-                            : colors.textMuted,
-                        fontWeight: selected
-                            ? AppType.wMedium
-                            : AppType.wRegular,
-                      ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '$count',
+                    maxLines: 1,
+                    style: FilmVaultType.mono(
+                      fontSize: 11.5,
+                      height: 16 / 11.5,
+                      fontWeight:
+                          selected ? FontWeight.w600 : FontWeight.w500,
+                      color: selected
+                          ? tokens.textPrimary
+                          : tokens.textTertiary,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              if (selected)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Container(height: 2, color: colors.accent),
-                ),
-            ],
+            ),
           ),
         ),
       ),
@@ -447,8 +584,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   // ---------------------------------------------------------------------------
 
   Widget _buildPrimaryAction(
-    BuildContext context,
-    AppColors colors, {
+    FilmVaultTokens tokens, {
     required String label,
     required IconData icon,
     required bool compact,
@@ -456,27 +592,28 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   }) {
     return ElevatedButton.icon(
       onPressed: onTap,
-      icon: Icon(icon, size: 16, color: colors.onAccent),
+      icon: Icon(icon, size: 16, color: tokens.textOnAccent),
       label: Text(label),
       style: ElevatedButton.styleFrom(
-        backgroundColor: colors.accent,
-        foregroundColor: colors.onAccent,
+        backgroundColor: tokens.accentBg,
+        foregroundColor: tokens.textOnAccent,
         elevation: 0,
-        minimumSize: Size(0, compact ? AppBreakpoints.minTouch : 36),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        minimumSize: Size(0, compact ? 44 : 38),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: BorderRadius.circular(FilmVaultRadii.rSm),
         ),
-        textStyle: AppType.base(
-          color: colors.onAccent,
-        ).copyWith(fontWeight: AppType.wMedium),
+        textStyle: const TextStyle(
+          fontSize: 13.5,
+          height: 20 / 13.5,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
 
   Widget _buildSecondaryAction(
-    BuildContext context,
-    AppColors colors, {
+    FilmVaultTokens tokens, {
     required String label,
     required IconData icon,
     required bool compact,
@@ -484,22 +621,24 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   }) {
     return OutlinedButton.icon(
       onPressed: onTap,
-      icon: Icon(icon, size: 16, color: colors.accentText),
+      icon: Icon(icon, size: 16, color: tokens.accentText),
       label: Text(label),
       style: OutlinedButton.styleFrom(
-        foregroundColor: colors.accentText,
-        minimumSize: Size(0, compact ? AppBreakpoints.minTouch : 36),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        foregroundColor: tokens.accentText,
+        minimumSize: Size(0, compact ? 44 : 38),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         side: BorderSide(
-          color: colors.accentText.withValues(alpha: 0.5),
-          width: AppStroke.hairline,
+          color: tokens.accentText.withValues(alpha: 0.45),
+          width: 1,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: BorderRadius.circular(FilmVaultRadii.rSm),
         ),
-        textStyle: AppType.base(
-          color: colors.accentText,
-        ).copyWith(fontWeight: AppType.wMedium),
+        textStyle: const TextStyle(
+          fontSize: 13.5,
+          height: 20 / 13.5,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -510,6 +649,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
 
   List<Widget> _buildPhotosSection(
     BuildContext context,
+    FilmVaultTokens tokens,
     List<CameraPhotoItem> items,
     List<FilmRoll> rolls,
     UserCamera camera, {
@@ -517,7 +657,6 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
     required bool expanded,
     required double hPad,
   }) {
-    final colors = AppTheme.of(context);
     if (items.isEmpty) {
       final hasRolls = rolls.isNotEmpty;
       return [
@@ -531,48 +670,45 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                   Icon(
                     Icons.photo_library_outlined,
                     size: 32,
-                    color: colors.textSecondary,
+                    color: tokens.textTertiary,
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: 12),
                   Text(
                     hasRolls
                         ? '已记录 ${rolls.length} 卷胶卷，但尚未导入底片'
                         : '这台【${camera.name}】还没有记录任何底片',
-                    style: AppType.lg(
-                      desktop: !compact,
-                      color: colors.textPrimary,
-                    ),
                     textAlign: TextAlign.center,
+                    style: FilmVaultType.sectionTitle(
+                      color: tokens.textPrimary,
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: 6),
                   Text(
                     hasRolls
                         ? '您可以直接为现有胶卷导入底片照片，或为此机开启新卷'
                         : '为此相机开启第一卷胶卷并导入底片，开启光影档案',
                     textAlign: TextAlign.center,
-                    style: AppType.base(
+                    style: FilmVaultType.body(
                       desktop: !compact,
-                      color: colors.textMuted,
+                      color: tokens.textSecondary,
                     ).copyWith(height: 1.5),
                   ),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: 18),
                   Wrap(
-                    spacing: AppSpacing.md,
-                    runSpacing: AppSpacing.sm,
+                    spacing: 12,
+                    runSpacing: 8,
                     alignment: WrapAlignment.center,
                     children: [
                       if (hasRolls)
                         _buildPrimaryAction(
-                          context,
-                          colors,
+                          tokens,
                           label: '立即导入底片照片',
                           icon: Icons.add_photo_alternate_outlined,
                           compact: compact,
                           onTap: () => _handleImportForCamera(context, rolls),
                         ),
                       _buildSecondaryAction(
-                        context,
-                        colors,
+                        tokens,
                         label: '为此机开启新卷',
                         icon: Icons.add,
                         compact: compact,
@@ -610,7 +746,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
 
     return [
       SliverPadding(
-        padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, 0),
+        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 0),
         sliver: SliverGrid(
           gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: maxExtent,
@@ -620,7 +756,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
           ),
           delegate: SliverChildBuilderDelegate(
             (context, index) =>
-                _buildPhotoTile(context, colors, sortedItems[index]),
+                _buildPhotoTile(context, tokens, sortedItems[index]),
             childCount: sortedItems.length,
           ),
         ),
@@ -630,115 +766,66 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
 
   Widget _buildPhotoTile(
     BuildContext context,
-    AppColors colors,
+    FilmVaultTokens tokens,
     CameraPhotoItem item,
   ) {
     final photo = item.photo;
     final roll = item.roll;
     final frameStr = '#${photo.frameNumber.toString().padLeft(2, '0')}';
 
-    return InkWell(
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => PhotoViewerScreen(roll: roll, photo: photo),
-          ),
-        );
-      },
-      borderRadius: AppRadius.smAll,
-      child: Container(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: AppRadius.smAll,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            FilmImage(
-              path: photo.filePath,
-              fit: BoxFit.cover,
-              cacheWidth: 400,
-              quarterTurns: photo.rotation,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => PhotoViewerScreen(roll: roll, photo: photo),
             ),
-
-            // 顶部：胶卷型号角标（纯色 #000@55%）
-            Positioned(
-              top: 6,
-              left: 6,
-              right: 6,
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
+          );
+        },
+        borderRadius: FilmVaultRadii.smAll,
+        hoverColor: Colors.transparent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: tokens.bgSurfaceSubtle,
+                  borderRadius: FilmVaultRadii.smAll,
+                  border: Border.all(color: tokens.borderSubtle, width: 1),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: FilmImage(
+                  path: photo.filePath,
+                  fit: BoxFit.cover,
+                  cacheWidth: 400,
+                  quarterTurns: photo.rotation,
+                ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Row(
+              children: [
+                Text(
+                  frameStr,
+                  maxLines: 1,
+                  style: FilmVaultType.mono(
+                    fontSize: 11,
+                    height: 15 / 11,
+                    color: tokens.textTertiary,
                   ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: AppRadius.xsAll,
-                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
                   child: Text(
                     roll.filmStock,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppType.monoXs(color: _badgeTextColor),
+                    style: FilmVaultType.caption(color: tokens.textSecondary),
                   ),
                 ),
-              ),
-            ),
-
-            // 左下：帧号角标
-            Positioned(
-              left: 6,
-              bottom: 6,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  borderRadius: AppRadius.xsAll,
-                ),
-                child: Text(
-                  frameStr,
-                  style: AppType.monoXs(color: _badgeTextColor),
-                ),
-              ),
-            ),
-
-            // 右下：旋转角度角标
-            if (photo.rotation != 0)
-              Positioned(
-                right: 6,
-                bottom: 6,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: AppRadius.xsAll,
-                  ),
-                  child: Text(
-                    '${photo.rotation * 90}°',
-                    style: AppType.monoXs(color: _badgeTextColor),
-                  ),
-                ),
-              ),
-
-            // 顶层 1px 描边
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: AppRadius.smAll,
-                    border: Border.all(
-                      color: colors.border,
-                      width: AppStroke.hairline,
-                    ),
-                  ),
-                ),
-              ),
+              ],
             ),
           ],
         ),
@@ -747,19 +834,20 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // 胶卷区：expanded Grid 320 / medium Grid 300 / compact 单列 List（左右对称 16）
+  // 胶卷区：复用双形态胶卷卡（0 张 → 片盒卡；≥1 张 → 3:2 画册卡）
   // ---------------------------------------------------------------------------
 
   List<Widget> _buildRollsSection(
     BuildContext context,
+    FilmVaultTokens tokens,
     VaultProvider provider,
     List<FilmRoll> rolls,
     UserCamera camera, {
     required bool compact,
-    required bool expanded,
+    required bool desktop,
     required double hPad,
+    required double width,
   }) {
-    final colors = AppTheme.of(context);
     if (rolls.isEmpty) {
       return [
         SliverToBoxAdapter(
@@ -772,30 +860,28 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                   Icon(
                     Icons.camera_roll_outlined,
                     size: 32,
-                    color: colors.textSecondary,
+                    color: tokens.textTertiary,
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: 12),
                   Text(
                     '暂无使用【${camera.name}】拍摄的胶卷',
-                    style: AppType.lg(
-                      desktop: !compact,
-                      color: colors.textPrimary,
-                    ),
                     textAlign: TextAlign.center,
+                    style: FilmVaultType.sectionTitle(
+                      color: tokens.textPrimary,
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: 6),
                   Text(
                     '为这台相机装填一卷胶卷，开始记录每次按动快门的光影',
                     textAlign: TextAlign.center,
-                    style: AppType.base(
+                    style: FilmVaultType.body(
                       desktop: !compact,
-                      color: colors.textMuted,
+                      color: tokens.textSecondary,
                     ).copyWith(height: 1.5),
                   ),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: 18),
                   _buildPrimaryAction(
-                    context,
-                    colors,
+                    tokens,
                     label: '装填新胶卷',
                     icon: Icons.add,
                     compact: compact,
@@ -812,9 +898,23 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
       ];
     }
 
-    Widget buildCard(FilmRoll roll) {
+    final zeroRolls = rolls.where((r) => r.photoCount == 0).toList();
+    final albumRolls = rolls.where((r) => r.photoCount > 0).toList();
+    final textScaler = MediaQuery.textScalerOf(context);
+    final innerWidth = (width - hPad * 2).clamp(0.0, double.infinity);
+    final gap = compact ? 8.0 : 12.0;
+    final maxExtent = desktop ? 320.0 : 300.0;
+    final columns = compact
+        ? 1
+        : (innerWidth / (maxExtent + gap)).ceil().clamp(1, 64).toInt();
+    final cardWidth = compact
+        ? innerWidth
+        : (innerWidth - gap * (columns - 1)) / columns;
+
+    Widget buildCard(FilmRoll roll, FilmCardVariant variant) {
       return FilmCard(
         roll: roll,
+        variant: variant,
         onTap: () {
           Navigator.of(context).push(
             MaterialPageRoute(
@@ -837,81 +937,60 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
       );
     }
 
-    if (compact) {
-      return [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, 0),
-          sliver: SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) => Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: buildCard(rolls[index]),
+    Widget sliverFor(
+      List<FilmRoll> items,
+      FilmCardVariant variant,
+      double topPadding,
+    ) {
+      if (items.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+      final extent = compact
+          ? null
+          : FilmCard.gridMainAxisExtent(
+              variant: variant,
+              cardWidth: cardWidth,
+              textScaler: textScaler,
+              rolls: items,
+              desktop: desktop,
+              baseStyle: DefaultTextStyle.of(context).style,
+            );
+      return SliverPadding(
+        padding: EdgeInsets.fromLTRB(hPad, topPadding, hPad, 0),
+        sliver: compact
+            ? SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => Padding(
+                    padding: EdgeInsets.only(bottom: gap),
+                    child: buildCard(items[index], variant),
+                  ),
+                  childCount: items.length,
+                ),
+              )
+            : SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: gap,
+                  mainAxisSpacing: gap,
+                  mainAxisExtent: extent,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => buildCard(items[index], variant),
+                  childCount: items.length,
+                ),
               ),
-              childCount: rolls.length,
-            ),
-          ),
-        ),
-      ];
+      );
     }
 
-    final width = MediaQuery.sizeOf(context).width;
-    final innerWidth = width - hPad * 2;
-    final maxExtent = expanded ? 320.0 : 300.0;
-    final columns = (innerWidth / (maxExtent + AppSpacing.md))
-        .ceil()
-        .clamp(1, 64)
-        .toInt();
-    final cardWidth =
-        (innerWidth - AppSpacing.md * (columns - 1)) / columns;
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final mainAxisExtent = _gridMainAxisExtent(
-      cardWidth: cardWidth,
-      textScale: textScale,
-      desktop: true,
-    );
+    final betweenGap =
+        (zeroRolls.isNotEmpty && albumRolls.isNotEmpty) ? (compact ? 4.0 : 12.0) : 0.0;
 
     return [
-      SliverPadding(
-        padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, 0),
-        sliver: SliverGrid(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: AppSpacing.md,
-            mainAxisSpacing: AppSpacing.md,
-            mainAxisExtent: mainAxisExtent,
-          ),
-          delegate: SliverChildBuilderDelegate(
-            (context, index) => buildCard(rolls[index]),
-            childCount: rolls.length,
-          ),
-        ),
-      ),
+      sliverFor(zeroRolls, FilmCardVariant.cassette, 0),
+      sliverFor(albumRolls, FilmCardVariant.album, betweenGap),
     ];
   }
 
-  /// 网格卡片高度：封面 4:3 + 信息区（随系统字号缩放自适应，避免 1.3x 溢出）
-  double _gridMainAxisExtent({
-    required double cardWidth,
-    required double textScale,
-    required bool desktop,
-  }) {
-    final coverHeight = cardWidth * 3 / 4;
-    final baseSize = desktop ? AppType.baseDesktop : AppType.baseMobile;
-    final smSize = desktop ? AppType.smDesktop : AppType.smMobile;
-    final row1 = desktop
-        ? (baseSize * 1.45 * textScale > 32.0
-            ? baseSize * 1.45 * textScale
-            : 32.0)
-        : baseSize * 1.45 * textScale;
-    final row2 = smSize * 1.3 * textScale;
-    final row3 = AppType.smMobile * 1.3 * textScale;
-    final infoHeight =
-        AppSpacing.md * 2 + row1 + row2 + AppSpacing.sm + row3 + 6.0;
-    return coverHeight + AppStroke.hairline + infoHeight;
-  }
-
   // ---------------------------------------------------------------------------
-  // 多卷选择弹窗：compact BottomSheet（顶圆角 12）/ >=720 Dialog（宽 320 圆角 8）
+  // 多卷选择弹窗：compact BottomSheet / >=600 Dialog（宽 320 圆角 14）
   // ---------------------------------------------------------------------------
 
   void _handleImportForCamera(BuildContext context, List<FilmRoll> rolls) {
@@ -925,7 +1004,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
 
   void _showRollPicker(BuildContext context, List<FilmRoll> rolls) {
     final compact =
-        MediaQuery.sizeOf(context).width < AppBreakpoints.compactMax;
+        MediaQuery.sizeOf(context).width < FilmVaultBreakpoints.tabletMin;
     final screenHeight = MediaQuery.sizeOf(context).height;
 
     void pick(BuildContext dialogCtx, FilmRoll roll) {
@@ -940,18 +1019,15 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
         elevation: 0,
         isScrollControlled: true,
         builder: (ctx) {
-          final colors = AppTheme.of(ctx);
+          final tokens = FilmVaultTokens.of(ctx);
           return Container(
             decoration: BoxDecoration(
-              color: colors.surfaceElevated,
+              color: tokens.bgSurfaceElevated,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(AppRadius.sheetTop),
+                top: Radius.circular(FilmVaultRadii.rLg),
               ),
               border: Border(
-                top: BorderSide(
-                  color: colors.borderStrong,
-                  width: AppStroke.hairline,
-                ),
+                top: BorderSide(color: tokens.borderDefault, width: 1),
               ),
             ),
             child: SafeArea(
@@ -964,30 +1040,26 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                   children: [
                     Center(
                       child: Container(
-                        margin: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.sm,
-                        ),
-                        width: 32,
+                        margin: const EdgeInsets.symmetric(vertical: 10),
+                        width: 36,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: colors.borderStrong,
-                          borderRadius: BorderRadius.circular(AppRadius.xs),
+                          color: tokens.borderDefault,
+                          borderRadius:
+                              BorderRadius.circular(FilmVaultRadii.rFull),
                         ),
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        0,
-                        AppSpacing.lg,
-                        AppSpacing.md,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                       child: Text(
                         '选择要导入底片的胶卷',
-                        style: AppType.lg(color: colors.textPrimary),
+                        style: FilmVaultType.sectionTitle(
+                          color: tokens.textPrimary,
+                        ),
                       ),
                     ),
-                    Divider(height: 1, thickness: 1, color: colors.border),
+                    Divider(height: 1, thickness: 1, color: tokens.borderSubtle),
                     Flexible(
                       child: ListView.separated(
                         shrinkWrap: true,
@@ -996,7 +1068,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                         separatorBuilder: (_, __) => Divider(
                           height: 1,
                           thickness: 1,
-                          color: colors.border,
+                          color: tokens.borderSubtle,
                         ),
                         itemBuilder: (_, index) => _CameraRollPickerRow(
                           roll: rolls[index],
@@ -1018,27 +1090,24 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) {
-        final colors = AppTheme.of(ctx);
+        final tokens = FilmVaultTokens.of(ctx);
         return Dialog(
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
           insetPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xl,
-            vertical: AppSpacing.xl,
+            horizontal: 24,
+            vertical: 24,
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 320),
             child: Container(
               decoration: BoxDecoration(
-                color: colors.surfaceElevated,
-                borderRadius: AppRadius.lgAll,
-                border: Border.all(
-                  color: colors.borderStrong,
-                  width: AppStroke.hairline,
-                ),
-                boxShadow: [colors.shadowFloat],
+                color: tokens.bgSurfaceElevated,
+                borderRadius: FilmVaultRadii.lgAll,
+                border: Border.all(color: tokens.borderDefault, width: 1),
+                boxShadow: tokens.modalShadow,
               ),
               clipBehavior: Clip.antiAlias,
               child: Material(
@@ -1048,13 +1117,15 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      padding: const EdgeInsets.all(20),
                       child: Text(
                         '选择要导入底片的胶卷',
-                        style: AppType.lg(color: colors.textPrimary),
+                        style: FilmVaultType.sectionTitle(
+                          color: tokens.textPrimary,
+                        ),
                       ),
                     ),
-                    Divider(height: 1, thickness: 1, color: colors.border),
+                    Divider(height: 1, thickness: 1, color: tokens.borderSubtle),
                     Flexible(
                       child: ListView.separated(
                         shrinkWrap: true,
@@ -1063,7 +1134,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                         separatorBuilder: (_, __) => Divider(
                           height: 1,
                           thickness: 1,
-                          color: colors.border,
+                          color: tokens.borderSubtle,
                         ),
                         itemBuilder: (_, index) => _CameraRollPickerRow(
                           roll: rolls[index],
@@ -1115,26 +1186,23 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
     bool isError = false,
     Duration duration = const Duration(seconds: 3),
   }) {
-    final colors = AppTheme.of(context);
-    final barColor = isError ? colors.danger : colors.accent;
+    final tokens = FilmVaultTokens.of(context);
+    final barColor = isError ? tokens.danger : tokens.accentBg;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: colors.surfaceElevated,
+        backgroundColor: tokens.bgSurfaceElevated,
         elevation: 0,
         behavior: SnackBarBehavior.floating,
         duration: duration,
         padding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          side: BorderSide(
-            color: colors.borderStrong,
-            width: AppStroke.hairline,
-          ),
+          borderRadius: BorderRadius.circular(FilmVaultRadii.rMd),
+          side: BorderSide(color: tokens.borderDefault, width: 1),
         ),
         content: Container(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.md,
+            horizontal: 12,
+            vertical: 12,
           ),
           decoration: BoxDecoration(
             border: Border(
@@ -1148,11 +1216,14 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                 size: 16,
                 color: barColor,
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   message,
-                  style: AppType.base(color: colors.textPrimary),
+                  style: FilmVaultType.body(
+                    desktop: true,
+                    color: tokens.textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -1163,32 +1234,32 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // 通用删除确认弹窗（宽 360 桌面 / 视口-48 移动，圆角 8，内距 16）
+  // 通用删除确认弹窗（宽 360 桌面 / 视口-48 移动）
   // ---------------------------------------------------------------------------
 
   Future<bool?> _showDangerConfirmDialog(
     BuildContext context, {
     required String title,
-    required Widget Function(AppColors colors) bodyBuilder,
+    required Widget Function(FilmVaultTokens tokens) bodyBuilder,
     required String confirmLabel,
   }) {
     final compact =
-        MediaQuery.sizeOf(context).width < AppBreakpoints.compactMax;
-    final buttonHeight = compact ? AppBreakpoints.minTouch : 32.0;
+        MediaQuery.sizeOf(context).width < FilmVaultBreakpoints.tabletMin;
+    final buttonHeight = compact ? 44.0 : 34.0;
     return showDialog<bool>(
       context: context,
       builder: (ctx) {
-        final colors = AppTheme.of(ctx);
-        final dangerFg =
-            colors.isDark ? const Color(0xFF111112) : const Color(0xFFFFFFFF);
+        final tokens = FilmVaultTokens.of(ctx);
+        // 危险按钮前景：Dark 用画布深墨压在浅红 danger 上，Light 用白字压在深红上
+        final dangerFg = tokens.isDark ? tokens.bgCanvas : tokens.textOnAccent;
         return Dialog(
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
           insetPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xl,
-            vertical: AppSpacing.xl,
+            horizontal: 24,
+            vertical: 24,
           ),
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -1196,19 +1267,16 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
             ),
             child: Container(
               decoration: BoxDecoration(
-                color: colors.surfaceElevated,
-                borderRadius: AppRadius.lgAll,
-                border: Border.all(
-                  color: colors.borderStrong,
-                  width: AppStroke.hairline,
-                ),
-                boxShadow: [colors.shadowFloat],
+                color: tokens.bgSurfaceElevated,
+                borderRadius: FilmVaultRadii.lgAll,
+                border: Border.all(color: tokens.borderDefault, width: 1),
+                boxShadow: tokens.modalShadow,
               ),
               clipBehavior: Clip.antiAlias,
               child: Material(
                 type: MaterialType.transparency,
                 child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  padding: const EdgeInsets.all(20),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1218,66 +1286,79 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
                           Icon(
                             Icons.delete_outline,
                             size: 20,
-                            color: colors.danger,
+                            color: tokens.danger,
                           ),
-                          const SizedBox(width: AppSpacing.sm),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               title,
-                              style: AppType.lg(color: colors.textPrimary),
+                              style: FilmVaultType.pageTitle(
+                                desktop: true,
+                                color: tokens.textPrimary,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.md),
-                      bodyBuilder(colors),
-                      const SizedBox(height: AppSpacing.lg),
+                      const SizedBox(height: 12),
+                      bodyBuilder(tokens),
+                      const SizedBox(height: 20),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           OutlinedButton(
                             onPressed: () => Navigator.of(ctx).pop(false),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: colors.textPrimary,
+                              foregroundColor: tokens.textPrimary,
                               minimumSize: Size(0, buttonHeight),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md,
+                                horizontal: 14,
                               ),
                               side: BorderSide(
-                                color: colors.borderStrong,
-                                width: AppStroke.hairline,
+                                color: tokens.borderDefault,
+                                width: 1,
                               ),
                               shape: RoundedRectangleBorder(
-                                borderRadius: AppRadius.smAll,
+                                borderRadius:
+                                    BorderRadius.circular(FilmVaultRadii.rSm),
                               ),
                             ),
                             child: Text(
                               '取消',
-                              style: AppType.base(color: colors.textPrimary)
-                                  .copyWith(fontWeight: AppType.wMedium),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                height: 20 / 13.5,
+                                fontWeight: FontWeight.w500,
+                                color: tokens.textPrimary,
+                              ),
                             ),
                           ),
-                          const SizedBox(width: AppSpacing.sm),
+                          const SizedBox(width: 8),
                           ElevatedButton(
                             onPressed: () => Navigator.of(ctx).pop(true),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: colors.danger,
+                              backgroundColor: tokens.danger,
                               foregroundColor: dangerFg,
                               elevation: 0,
                               minimumSize: Size(0, buttonHeight),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md,
+                                horizontal: 14,
                               ),
                               shape: RoundedRectangleBorder(
-                                borderRadius: AppRadius.smAll,
+                                borderRadius:
+                                    BorderRadius.circular(FilmVaultRadii.rSm),
                               ),
                             ),
                             child: Text(
                               confirmLabel,
-                              style: AppType.base(color: dangerFg)
-                                  .copyWith(fontWeight: AppType.wMedium),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                height: 20 / 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: dangerFg,
+                              ),
                             ),
                           ),
                         ],
@@ -1302,9 +1383,12 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
       context,
       title: '确认删除该相机？',
       confirmLabel: '确认删除',
-      bodyBuilder: (colors) => Text(
+      bodyBuilder: (tokens) => Text(
         '删除【${camera.name}】不会删除已拍摄的胶卷和底片，仅会从您的相机机库与快捷标签中移除。',
-        style: AppType.base(color: colors.textSecondary).copyWith(height: 1.5),
+        style: FilmVaultType.body(
+          desktop: true,
+          color: tokens.textSecondary,
+        ).copyWith(height: 1.5),
       ),
     );
     if (confirmed != true || !context.mounted) return;
@@ -1329,10 +1413,11 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
       context,
       title: '确认删除该卷？',
       confirmLabel: '确认删除',
-      bodyBuilder: (colors) {
-        final base = AppType.base(color: colors.textSecondary).copyWith(
-          height: 1.5,
-        );
+      bodyBuilder: (tokens) {
+        final base = FilmVaultType.body(
+          desktop: true,
+          color: tokens.textSecondary,
+        ).copyWith(height: 1.5);
         return Text.rich(
           TextSpan(
             style: base,
@@ -1341,16 +1426,17 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
               TextSpan(
                 text: roll.filmStock,
                 style: base.copyWith(
-                  color: colors.textPrimary,
-                  fontWeight: AppType.wMedium,
+                  color: tokens.textPrimary,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
               const TextSpan(text: '】将移除该胶卷及内部关联的 '),
               TextSpan(
                 text: '${roll.photoCount}',
-                style: AppType.monoBase(
-                  color: colors.textPrimary,
-                  fontWeight: AppType.wMedium,
+                style: FilmVaultType.mono(
+                  fontSize: 13.5,
+                  color: tokens.textPrimary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const TextSpan(text: ' 张底片记录。'),
@@ -1370,7 +1456,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
   }
 }
 
-/// 多卷选择弹窗中的单行选项（左 6px 分类色点 + 右等宽日期与张数 + 悬停左侧 2px accent 竖条）
+/// 多卷选择弹窗中的单行选项（左 6px 乳剂色点 + 右等宽日期与张数 + 悬停左侧 2px 强调竖条）
 class _CameraRollPickerRow extends StatefulWidget {
   final FilmRoll roll;
   final bool compact;
@@ -1391,21 +1477,18 @@ class _CameraRollPickerRowState extends State<_CameraRollPickerRow> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppTheme.of(context);
+    final tokens = FilmVaultTokens.of(context);
     final roll = widget.roll;
-    final dotColor = colors.brandTextColorForStock(roll.filmStock);
+    final dotColor = tokens.emulsionColor(roll.filmStock);
     final dateStr = DateFormat('yyyy-MM-dd').format(roll.startDate);
-    final height = widget.compact ? 48.0 : 36.0;
-    final hoverTint = colors.isDark
-        ? Colors.white.withValues(alpha: 0.04)
-        : Colors.black.withValues(alpha: 0.03);
+    final height = widget.compact ? 48.0 : 40.0;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Material(
-        color: _hovered ? hoverTint : Colors.transparent,
+        color: _hovered ? tokens.bgSurfaceSubtle : Colors.transparent,
         child: InkWell(
           onTap: widget.onTap,
           child: SizedBox(
@@ -1417,13 +1500,11 @@ class _CameraRollPickerRowState extends State<_CameraRollPickerRow> {
                     left: 0,
                     top: 0,
                     bottom: 0,
-                    child: Container(width: 2, color: colors.accent),
+                    child: Container(width: 2, color: tokens.accentBg),
                   ),
                 Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: widget.compact
-                        ? AppSpacing.lg
-                        : AppSpacing.md,
+                    horizontal: widget.compact ? 20 : 16,
                   ),
                   child: Row(
                     children: [
@@ -1435,22 +1516,27 @@ class _CameraRollPickerRowState extends State<_CameraRollPickerRow> {
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           roll.filmStock,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppType.base(
+                          style: FilmVaultType.body(
                             desktop: !widget.compact,
-                            color: colors.textPrimary,
-                          ).copyWith(fontWeight: AppType.wMedium),
+                            color: tokens.textPrimary,
+                          ).copyWith(fontWeight: FontWeight.w500),
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: 8),
                       Text(
                         '$dateStr · ${roll.photoCount} 张',
-                        style: AppType.monoSm(color: colors.textMuted),
+                        maxLines: 1,
+                        style: FilmVaultType.mono(
+                          fontSize: 11.5,
+                          height: 16 / 11.5,
+                          color: tokens.textTertiary,
+                        ),
                       ),
                     ],
                   ),

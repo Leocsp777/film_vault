@@ -22,7 +22,7 @@ class FilmNegativeIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveColor = color ?? AppTheme.of(context).textSecondary;
+    final effectiveColor = color ?? FilmVaultTokens.of(context).textSecondary;
     return SizedBox(
       width: size,
       height: size,

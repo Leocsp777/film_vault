@@ -196,14 +196,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 无窄屏底部栏溢出
+    // 无窄屏溢出
     expect(tester.takeException(), isNull);
-    // 强制按 frameNumber 排序：p1 排在第 1 位 (1/2)
-    expect(find.textContaining('#01 - Kodak Portra 400 (1/2)'), findsOneWidget);
-    // captureDate 为空时明确显示「导入时间」且底栏展示冲洗店标签
-    expect(find.textContaining('导入时间:'), findsOneWidget);
+    // 强制按 frameNumber 排序：p1 排在第 1 位 (1 / 2)
+    expect(find.text('#01 · Kodak Portra 400'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
+    // 默认画布为暗墨 #0F1013
+    final scaffold = tester.widget<Scaffold>(find.byKey(const ValueKey('lightbox_scaffold')));
+    expect(scaffold.backgroundColor, FilmVaultTokens.lightboxInk);
+    // 移动端元信息收进底部半屏 Sheet，空字段隐藏不渲染孤立短横线
+    await tester.tap(find.byTooltip('查看元信息'));
+    await tester.pumpAndSettle();
+    expect(find.text('导入时间'), findsOneWidget);
     expect(find.text('菲林暗房冲扫'), findsOneWidget);
-    // 移动端封面/旋转/还原操作收进顶栏 ⋯ 菜单，展开后左右旋转图标尺寸和颜色对称
+    expect(find.text('-'), findsNothing);
+    expect(find.text('—'), findsNothing);
+    await tester.tap(find.byTooltip('关闭信息面板'));
+    await tester.pumpAndSettle();
+    // 移动端封面/旋转/画布背景操作收进 ⋯ 菜单，展开后左右旋转图标尺寸和颜色对称
     await tester.tap(find.byTooltip('更多操作'));
     await tester.pumpAndSettle();
     final leftIcon = tester.widget<Icon>(find.byIcon(Icons.rotate_left_rounded));
@@ -212,8 +222,8 @@ void main() {
     expect(leftIcon.color, equals(rightIcon.color));
     await tester.tapAt(const Offset(8, 300));
     await tester.pumpAndSettle();
-    // 校验内部已锁定为深色主题
-    final scaffoldCtx = tester.element(find.byType(Scaffold));
+    // 校验内部默认为深色主题
+    final scaffoldCtx = tester.element(find.byKey(const ValueKey('lightbox_scaffold')));
     expect(Theme.of(scaffoldCtx).brightness, equals(Brightness.dark));
   });
 

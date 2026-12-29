@@ -1,19 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/user_camera.dart';
 import '../providers/vault_provider.dart';
 import '../theme/app_theme.dart';
 
-/// 添加用户相机弹窗
+/// 添加 / 编辑用户相机弹窗：
+/// - >=720px（桌面 / 平板）：居中弹窗（maxWidth 500、rLg）
+/// - <720px（移动）：底部抽屉（顶部 rLg 圆角）
+///
+/// 全量迁移至 [FilmVaultTokens]，提供 11 个主流相机品牌胶囊 + 自定义手输 + 机身型号 + 画幅胶囊。
 class AddCameraDialog extends StatefulWidget {
   final UserCamera? initialCamera;
 
   const AddCameraDialog({super.key, this.initialCamera});
 
+  static const double dialogBreakpoint = 720.0;
+
   static Future<UserCamera?> show(BuildContext context, {UserCamera? camera}) {
+    final isCompact = MediaQuery.sizeOf(context).width < dialogBreakpoint;
+    if (isCompact) {
+      return showModalBottomSheet<UserCamera>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        builder: (ctx) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+          child: AddCameraDialog(initialCamera: camera),
+        ),
+      );
+    }
     return showDialog<UserCamera>(
       context: context,
       barrierDismissible: true,
+      barrierColor: FilmVaultTokens.of(context).bgScrim,
       builder: (context) => AddCameraDialog(initialCamera: camera),
     );
   }
@@ -23,39 +44,25 @@ class AddCameraDialog extends StatefulWidget {
 }
 
 class _AddCameraDialogState extends State<AddCameraDialog> {
+  static const List<String> _brandPresets = [
+    'Leica',
+    'Nikon',
+    'Canon',
+    'Contax',
+    'Pentax',
+    'Hasselblad',
+    'Mamiya',
+    'Olympus',
+    'Rollei',
+    'Fujifilm',
+    'Minolta',
+  ];
+
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _brandController;
   String? _selectedFormat;
   bool _isSaving = false;
-
-  // 经典相机推荐预设
-  static const List<String> _popularSuggestions = [
-    'Leica M6',
-    'Leica M3',
-    'Nikon FM2',
-    'Canon AE-1',
-    'Olympus OM-1',
-    'Olympus μ2',
-    'Contax T2',
-    'Ricoh GR1s',
-    'Minolta X-700',
-    'Pentax LX',
-    'Pentax 67',
-    'Hasselblad 500C/M',
-    'Rolleiflex 2.8F',
-    'Mamiya 7',
-    'Fuji GW690',
-  ];
-
-  static const List<String> _formatOptions = [
-    '135 旁轴/便携',
-    '135 单反',
-    '120 中画幅',
-    '傻瓜机',
-    '半格相机',
-    '大画幅/其他',
-  ];
 
   @override
   void initState() {
@@ -64,7 +71,8 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
         TextEditingController(text: widget.initialCamera?.name ?? '');
     _brandController =
         TextEditingController(text: widget.initialCamera?.brand ?? '');
-    _selectedFormat = widget.initialCamera?.format;
+    // 历史画幅（含已下线的「傻瓜机」）映射至现行 3 项之一，避免编辑丢值
+    _selectedFormat = UserCamera.toDialogFormat(widget.initialCamera?.format);
   }
 
   @override
@@ -74,28 +82,11 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
     super.dispose();
   }
 
-  void _applySuggestion(String name) {
-    _nameController.text = name;
-    // 自动推断品牌
-    if (_brandController.text.isEmpty) {
-      final firstWord = name.split(' ').first;
-      if (['Leica', 'Nikon', 'Canon', 'Olympus', 'Contax', 'Ricoh', 'Minolta', 'Pentax', 'Hasselblad', 'Rolleiflex', 'Mamiya', 'Fuji'].contains(firstWord)) {
-        _brandController.text = firstWord;
-      }
-    }
-    // 自动推断画幅
-    if (_selectedFormat == null) {
-      if (name.contains('67') || name.contains('500') || name.contains('Rolleiflex') || name.contains('Mamiya') || name.contains('690')) {
-        _selectedFormat = '120 中画幅';
-      } else if (name.contains('μ2') || name.contains('GR1') || name.contains('T2')) {
-        _selectedFormat = '傻瓜机';
-      } else if (name.contains('M6') || name.contains('M3')) {
-        _selectedFormat = '135 旁轴/便携';
-      } else {
-        _selectedFormat = '135 单反';
-      }
-    }
-    setState(() {});
+  void _toggleBrand(String name) {
+    final current = _brandController.text.trim().toLowerCase();
+    setState(() {
+      _brandController.text = current == name.toLowerCase() ? '' : name;
+    });
   }
 
   Future<void> _submit() async {
@@ -105,38 +96,53 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
     try {
       final provider = context.read<VaultProvider>();
       final isEditing = widget.initialCamera != null;
+      final brandText = _brandController.text.trim();
 
       UserCamera savedCamera;
       if (isEditing) {
         savedCamera = widget.initialCamera!.copyWith(
           name: _nameController.text.trim(),
-          brand: _brandController.text.trim().isNotEmpty ? _brandController.text.trim() : null,
+          brand: brandText.isNotEmpty ? brandText : null,
           format: _selectedFormat,
         );
         await provider.updateCamera(savedCamera);
       } else {
         savedCamera = await provider.addCamera(
           name: _nameController.text.trim(),
-          brand: _brandController.text.trim().isNotEmpty ? _brandController.text.trim() : null,
+          brand: brandText.isNotEmpty ? brandText : null,
           format: _selectedFormat,
         );
       }
 
       if (mounted) {
-        final colors = AppTheme.of(context);
+        final tokens = FilmVaultTokens.of(context);
         final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop(savedCamera);
+        messenger.hideCurrentSnackBar();
         messenger.showSnackBar(
           SnackBar(
-            backgroundColor: colors.surfaceElevated,
+            behavior: SnackBarBehavior.floating,
+            elevation: 0,
+            backgroundColor: tokens.bgSurfaceElevated,
+            shape: RoundedRectangleBorder(
+              borderRadius: FilmVaultRadii.mdAll,
+              side: BorderSide(color: tokens.borderDefault, width: 1),
+            ),
             content: Row(
               children: [
-                Icon(Icons.check_circle, color: colors.success, size: 20),
-                const SizedBox(width: AppSpacing.sm),
+                Icon(
+                  Icons.check_circle_outline_rounded,
+                  color: tokens.statusShooting,
+                  size: 18,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     isEditing ? '已更新相机信息' : '已添加相机：【${savedCamera.name}】',
-                    style: AppType.base(color: colors.textPrimary),
+                    style: FilmVaultType.body(
+                      desktop: true,
+                      color: tokens.textPrimary,
+                    ),
                   ),
                 ),
               ],
@@ -146,13 +152,21 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
       }
     } catch (e) {
       if (mounted) {
-        final colors = AppTheme.of(context);
+        final tokens = FilmVaultTokens.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: colors.danger,
+            behavior: SnackBarBehavior.floating,
+            elevation: 0,
+            backgroundColor: tokens.danger,
+            shape: const RoundedRectangleBorder(
+              borderRadius: FilmVaultRadii.mdAll,
+            ),
             content: Text(
               '保存失败: $e',
-              style: const TextStyle(color: Colors.white),
+              style: FilmVaultType.body(
+                desktop: true,
+                color: tokens.textOnAccent,
+              ),
             ),
           ),
         );
@@ -164,363 +178,423 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppTheme.of(context);
+    final tokens = FilmVaultTokens.of(context);
     final isEditing = widget.initialCamera != null;
-    final isCompact =
-        MediaQuery.sizeOf(context).width < AppBreakpoints.compactMax;
-    final desktop = !isCompact;
+    final media = MediaQuery.of(context);
+    final isCompact = media.size.width < AddCameraDialog.dialogBreakpoint;
+
+    if (isCompact) {
+      return SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: media.size.height * 0.92),
+          child: Container(
+            key: const ValueKey('add_camera_sheet'),
+            decoration: BoxDecoration(
+              color: tokens.bgSurfaceElevated,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(FilmVaultRadii.rLg),
+              ),
+              border: Border(
+                top: BorderSide(color: tokens.borderDefault, width: 1),
+              ),
+              boxShadow: tokens.modalShadow,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Material(
+              type: MaterialType.transparency,
+              child: _buildPanel(tokens, isEditing: isEditing, isCompact: true),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Dialog(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xl,
-        vertical: AppSpacing.xxl,
-      ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: AppBreakpoints.dialogMax,
-          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+          maxWidth: 500,
+          maxHeight: media.size.height * 0.86,
         ),
         child: Container(
+          key: const ValueKey('add_camera_dialog'),
           decoration: BoxDecoration(
-            color: colors.surfaceElevated,
-            borderRadius: AppRadius.lgAll,
-            border: Border.all(
-              color: colors.borderStrong,
-              width: AppStroke.hairline,
-            ),
-            boxShadow: [colors.shadowFloat],
+            color: tokens.bgSurfaceElevated,
+            borderRadius: FilmVaultRadii.lgAll,
+            border: Border.all(color: tokens.borderDefault, width: 1),
+            boxShadow: tokens.modalShadow,
           ),
           clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 1. 固定顶部标题行（始终可见，不随滑动而移出视图）
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.camera_alt_outlined,
-                      color: colors.accentText,
-                      size: 22,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isEditing ? '编辑相机' : '添加我的相机',
-                            style: AppType.lg(
-                              desktop: desktop,
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '录入相机后，新卷中可一键点选快捷标签',
-                            style: AppType.sm(
-                              desktop: desktop,
-                              color: colors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close, color: colors.textMuted, size: 20),
-                      tooltip: '关闭',
-                      constraints: const BoxConstraints(
-                        minWidth: AppBreakpoints.minTouch,
-                        minHeight: AppBreakpoints.minTouch,
-                      ),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-              ),
-
-              Divider(
-                color: colors.border,
-                height: AppStroke.hairline,
-                thickness: AppStroke.hairline,
-              ),
-
-              // 2. 中间表单滚动区（滑动条仅出现在此区域内部，绝不会碰到或溢出弹窗四个圆角）
-              Flexible(
-                child: Scrollbar(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                      vertical: AppSpacing.lg,
-                    ),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // 快速点选经典相机
-                          Text(
-                            '快速选用经典相机型号：',
-                            style: AppType.sm(
-                              desktop: desktop,
-                              color: colors.textSecondary,
-                              fontWeight: AppType.wMedium,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          ValueListenableBuilder<TextEditingValue>(
-                            valueListenable: _nameController,
-                            builder: (context, val, _) {
-                              final currentText = val.text.trim();
-                              return Wrap(
-                                spacing: AppSpacing.sm,
-                                runSpacing: AppSpacing.sm,
-                                children: _popularSuggestions.map((cam) {
-                                  return _SelectChip(
-                                    label: cam,
-                                    selected: currentText == cam,
-                                    compact: isCompact,
-                                    colors: colors,
-                                    onTap: () => _applySuggestion(cam),
-                                  );
-                                }).toList(),
-                              );
-                            },
-                          ),
-
-                          const SizedBox(height: AppSpacing.lg),
-
-                          // 1. 相机型号输入框
-                          Text(
-                            '相机型号 *',
-                            style: AppType.base(
-                              desktop: desktop,
-                              color: colors.textPrimary,
-                            ).copyWith(fontWeight: AppType.wMedium),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          ValueListenableBuilder<TextEditingValue>(
-                            valueListenable: _nameController,
-                            builder: (context, val, _) {
-                              return TextFormField(
-                                controller: _nameController,
-                                style: AppType.base(
-                                  desktop: desktop,
-                                  color: colors.textPrimary,
-                                ),
-                                decoration: InputDecoration(
-                                  hintText: '如: Leica M6, Nikon FM2, 玛米亚 7',
-                                  prefixIcon: Icon(
-                                    Icons.camera_alt_outlined,
-                                    color: colors.accentText,
-                                    size: 20,
-                                  ),
-                                  suffixIcon: val.text.isNotEmpty
-                                      ? IconButton(
-                                          icon: Icon(
-                                            Icons.clear,
-                                            size: 16,
-                                            color: colors.textMuted,
-                                          ),
-                                          tooltip: '清空相机型号',
-                                          constraints: const BoxConstraints(
-                                            minWidth: AppBreakpoints.minTouch,
-                                            minHeight: AppBreakpoints.minTouch,
-                                          ),
-                                          onPressed: () =>
-                                              _nameController.clear(),
-                                        )
-                                      : null,
-                                ),
-                                validator: (v) {
-                                  if (v == null || v.trim().isEmpty) {
-                                    return '请输入相机型号';
-                                  }
-                                  return null;
-                                },
-                              );
-                            },
-                          ),
-
-                          const SizedBox(height: AppSpacing.md),
-
-                          // 2. 品牌 (可选)
-                          Text(
-                            '品牌厂商 (选填)',
-                            style: AppType.base(
-                              desktop: desktop,
-                              color: colors.textPrimary,
-                            ).copyWith(fontWeight: AppType.wMedium),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          TextFormField(
-                            controller: _brandController,
-                            style: AppType.base(
-                              desktop: desktop,
-                              color: colors.textPrimary,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: '如: 徕卡 / 尼康 / 佳能 / 哈苏',
-                              prefixIcon: Icon(
-                                Icons.business_outlined,
-                                color: colors.accentText,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(height: AppSpacing.md),
-
-                          // 3. 画幅类型 (选填)
-                          Text(
-                            '画幅类型 (选填)',
-                            style: AppType.base(
-                              desktop: desktop,
-                              color: colors.textPrimary,
-                            ).copyWith(fontWeight: AppType.wMedium),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Wrap(
-                            spacing: AppSpacing.sm,
-                            runSpacing: AppSpacing.sm,
-                            children: _formatOptions.map((fmt) {
-                              return _SelectChip(
-                                label: fmt,
-                                selected: _selectedFormat == fmt,
-                                compact: isCompact,
-                                colors: colors,
-                                onTap: () {
-                                  setState(() {
-                                    _selectedFormat =
-                                        _selectedFormat == fmt ? null : fmt;
-                                  });
-                                },
-                              );
-                            }).toList(),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              Divider(
-                color: colors.border,
-                height: AppStroke.hairline,
-                thickness: AppStroke.hairline,
-              ),
-
-              // 3. 固定底部按钮栏（始终吸底可见）
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, AppBreakpoints.minTouch),
-                      ),
-                      child: Text(
-                        '取消',
-                        style: AppType.base(color: colors.textMuted),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    ElevatedButton.icon(
-                      onPressed: _isSaving ? null : _submit,
-                      icon: _isSaving
-                          ? SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                color: colors.onAccent,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Icon(Icons.check, size: 18),
-                      label: Text(isEditing ? '保存修改' : '确认添加'),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(0, AppBreakpoints.minTouch),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          child: Material(
+            type: MaterialType.transparency,
+            child: _buildPanel(tokens, isEditing: isEditing, isCompact: false),
           ),
         ),
       ),
     );
   }
+
+  Widget _buildPanel(
+    FilmVaultTokens tokens, {
+    required bool isEditing,
+    required bool isCompact,
+  }) {
+    final divider = BorderSide(color: tokens.borderSubtle, width: 1);
+    final desktop = !isCompact;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isCompact)
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(top: 10),
+              decoration: BoxDecoration(
+                color: tokens.borderDefault,
+                borderRadius: FilmVaultRadii.fullAll,
+              ),
+            ),
+          ),
+        // 标题栏
+        Container(
+          constraints: BoxConstraints(minHeight: isCompact ? 56 : 52),
+          padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+          decoration: BoxDecoration(border: Border(bottom: divider)),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: tokens.accentSoft,
+                  borderRadius: FilmVaultRadii.xsAll,
+                ),
+                child: Icon(
+                  Icons.photo_camera_outlined,
+                  size: 16,
+                  color: tokens.accentText,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  isEditing ? '编辑相机' : '添加相机机身',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: FilmVaultType.pageTitle(
+                    desktop: desktop,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                tooltip: '关闭',
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(FilmVaultSpacing.minTouch),
+                  maximumSize: const Size.square(FilmVaultSpacing.minTouch),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 20,
+                  color: tokens.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        // 正文表单
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildBrandGroup(tokens, isCompact: isCompact),
+                  const SizedBox(height: 18),
+                  _buildModelGroup(tokens, isCompact: isCompact),
+                  const SizedBox(height: 18),
+                  _buildFormatGroup(tokens, isCompact: isCompact),
+                ],
+              ),
+            ),
+          ),
+        ),
+        // 底部操作栏
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          decoration: BoxDecoration(border: Border(top: divider)),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(
+                  minimumSize: Size(0, isCompact ? FilmVaultSpacing.minTouch : 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  foregroundColor: tokens.textSecondary,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: FilmVaultRadii.smAll,
+                  ),
+                ),
+                child: Text(
+                  '取消',
+                  style: FilmVaultType.body(
+                    desktop: desktop,
+                    color: tokens.textSecondary,
+                  ).copyWith(fontWeight: FontWeight.w500),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: _isSaving ? null : _submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: tokens.accentBg,
+                  foregroundColor: tokens.textOnAccent,
+                  disabledBackgroundColor:
+                      tokens.accentBg.withValues(alpha: 0.5),
+                  disabledForegroundColor: tokens.textOnAccent,
+                  elevation: 0,
+                  shadowColor: Colors.transparent,
+                  minimumSize: Size(0, isCompact ? FilmVaultSpacing.minTouch : 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: FilmVaultRadii.smAll,
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                  ),
+                ),
+                child: _isSaving
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          color: tokens.textOnAccent,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : Text(isEditing ? '保存修改' : '保存机身'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLabel(FilmVaultTokens tokens, String text) {
+    return Text(
+      text,
+      style: FilmVaultType.caption(color: tokens.textSecondary).copyWith(
+        fontWeight: FontWeight.w600,
+      ),
+    );
+  }
+
+  Widget _buildBrandGroup(FilmVaultTokens tokens, {required bool isCompact}) {
+    final currentBrand = _brandController.text.trim().toLowerCase();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildLabel(tokens, '品牌'),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: _brandPresets.map((brand) {
+            return _CameraSelectPill(
+              label: brand,
+              selected: currentBrand == brand.toLowerCase(),
+              compact: isCompact,
+              tokens: tokens,
+              onTap: () => _toggleBrand(brand),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 10),
+        TextFormField(
+          key: const ValueKey('camera_brand_input'),
+          controller: _brandController,
+          onChanged: (_) => setState(() {}),
+          style: FilmVaultType.body(
+            desktop: !isCompact,
+            color: tokens.textPrimary,
+          ),
+          decoration: _inputDecoration(
+            tokens,
+            hint: '或输入自定义品牌（选填）',
+            isCompact: isCompact,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildModelGroup(FilmVaultTokens tokens, {required bool isCompact}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildLabel(tokens, '机身型号 *'),
+        const SizedBox(height: 8),
+        TextFormField(
+          key: const ValueKey('camera_name_input'),
+          controller: _nameController,
+          style: FilmVaultType.body(
+            desktop: !isCompact,
+            color: tokens.textPrimary,
+          ),
+          decoration: _inputDecoration(
+            tokens,
+            hint: '例如：Nikon FM2n、Leica M6',
+            isCompact: isCompact,
+          ),
+          validator: (v) {
+            if (v == null || v.trim().isEmpty) {
+              return '请输入相机型号';
+            }
+            return null;
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFormatGroup(FilmVaultTokens tokens, {required bool isCompact}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildLabel(tokens, '画幅格式（选填）'),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: UserCamera.formatOptions.map((fmt) {
+            return _CameraSelectPill(
+              label: fmt,
+              selected: _selectedFormat == fmt,
+              compact: isCompact,
+              tokens: tokens,
+              onTap: () {
+                setState(() {
+                  _selectedFormat = _selectedFormat == fmt ? null : fmt;
+                });
+              },
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+
+  InputDecoration _inputDecoration(
+    FilmVaultTokens tokens, {
+    required String hint,
+    required bool isCompact,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: FilmVaultType.body(
+        desktop: !isCompact,
+        color: tokens.textTertiary,
+      ),
+      hintMaxLines: 1,
+      filled: true,
+      fillColor: tokens.bgSurfaceSubtle,
+      isDense: true,
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: isCompact ? 12 : 10,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: FilmVaultRadii.smAll,
+        borderSide: BorderSide(color: tokens.borderSubtle, width: 1),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: FilmVaultRadii.smAll,
+        borderSide: BorderSide(color: tokens.accentBg, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: FilmVaultRadii.smAll,
+        borderSide: BorderSide(color: tokens.danger, width: 1),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: FilmVaultRadii.smAll,
+        borderSide: BorderSide(color: tokens.danger, width: 1.5),
+      ),
+    );
+  }
 }
 
-/// 4px 锐利圆角选择标签（桌面高 32 / 触控热区 >= 48）
-class _SelectChip extends StatelessWidget {
+class _CameraSelectPill extends StatelessWidget {
   final String label;
   final bool selected;
   final bool compact;
-  final AppColors colors;
+  final FilmVaultTokens tokens;
   final VoidCallback onTap;
 
-  const _SelectChip({
+  const _CameraSelectPill({
     required this.label,
     required this.selected,
     required this.compact,
-    required this.colors,
+    required this.tokens,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppRadius.sm);
-    final visual = Container(
-      height: 32,
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      decoration: BoxDecoration(
-        color: selected ? colors.surface : colors.surfaceVariant,
-        borderRadius: radius,
-        border: Border.all(
-          color: selected ? colors.accent : colors.border,
-          width: selected ? 1.5 : AppStroke.hairline,
-        ),
-      ),
-      child: Text(
-        label,
-        style: AppType.sm(
-          desktop: !compact,
-          color: selected ? colors.accentText : colors.textPrimary,
-          fontWeight: selected ? AppType.wMedium : AppType.wRegular,
-        ),
-      ),
-    );
-
+    final visualHeight = compact ? 38.0 : 30.0;
     return Material(
-      color: Colors.transparent,
+      color: selected ? tokens.accentSoft : tokens.bgSurfaceSubtle,
+      borderRadius: FilmVaultRadii.smAll,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: radius,
+        borderRadius: FilmVaultRadii.smAll,
+        hoverColor: tokens.bgSurfaceHover,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: compact ? AppBreakpoints.minTouch : 32.0,
+            minHeight: compact ? FilmVaultSpacing.minTouch : visualHeight,
           ),
-          child: Center(widthFactor: 1, heightFactor: 1, child: visual),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+            decoration: BoxDecoration(
+              borderRadius: FilmVaultRadii.smAll,
+              border: Border.all(
+                color: selected ? tokens.accentBg : tokens.borderSubtle,
+                width: selected ? 1.5 : 1,
+              ),
+            ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: FilmVaultType.caption(
+                  color: selected ? tokens.accentText : tokens.textSecondary,
+                ).copyWith(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
