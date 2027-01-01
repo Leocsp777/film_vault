@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import '../services/storage_service.dart';
+import '../theme/theme_style.dart';
 
 enum RollSortOrder {
   dateDesc,      // 日期从晚到早 (最新拍摄/添加日期在前 · 默认)
@@ -16,6 +17,7 @@ class SettingsProvider extends ChangeNotifier {
   StorageMode _storageMode = StorageMode.defaultSandbox;
   RollSortOrder _rollSortOrder = RollSortOrder.dateDesc;
   ThemeMode _themeMode = ThemeMode.system;
+  ThemeStyle _themeStyle = ThemeStyle.opticalGallery;
   String? _customStoragePath;
   String _defaultStoragePath = '';
   String _portableStoragePath = '';
@@ -28,6 +30,7 @@ class SettingsProvider extends ChangeNotifier {
   StorageMode get storageMode => _storageMode;
   RollSortOrder get rollSortOrder => _rollSortOrder;
   ThemeMode get themeMode => _themeMode;
+  ThemeStyle get themeStyle => _themeStyle;
   bool get isInitialized => _isInitialized;
 
   String get themeModeName {
@@ -108,6 +111,8 @@ class SettingsProvider extends ChangeNotifier {
       orElse: () => ThemeMode.system,
     );
 
+    _themeStyle = await _storageService.getThemeStyle();
+
     _isInitialized = true;
     notifyListeners();
   }
@@ -121,6 +126,20 @@ class SettingsProvider extends ChangeNotifier {
       await _storageService.setThemeMode(mode.name);
     } catch (_) {
       _themeMode = previous;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// 切换界面风格并持久化保存（乐观更新，写入失败回滚并恢复通知）
+  Future<void> setThemeStyle(ThemeStyle style) async {
+    final previous = _themeStyle;
+    _themeStyle = style;
+    notifyListeners();
+    try {
+      await _storageService.setThemeStyle(style);
+    } catch (_) {
+      _themeStyle = previous;
       notifyListeners();
       rethrow;
     }

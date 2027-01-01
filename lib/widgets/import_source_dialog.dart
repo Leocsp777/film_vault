@@ -5,6 +5,7 @@ import '../models/film_roll.dart';
 import '../providers/vault_provider.dart';
 import '../services/photo_import_service.dart';
 import '../theme/app_theme.dart';
+import 'glass/glass_surface.dart';
 
 /// 导入底片来源弹窗：
 /// - >=720px（桌面 / 平板）：居中弹窗
@@ -18,16 +19,63 @@ class ImportSourceDialog {
     required BuildContext context,
     required FilmRoll roll,
   }) async {
+    final tokens = FilmVaultTokens.of(context);
     final isCompact = MediaQuery.sizeOf(context).width < _dialogBreakpoint;
 
     if (isCompact) {
       return showModalBottomSheet<void>(
         context: context,
         backgroundColor: Colors.transparent,
+        barrierColor: tokens.isLiquidGlass ? tokens.bgScrim : null,
         elevation: 0,
         isScrollControlled: true,
         builder: (sheetCtx) {
           final tokens = FilmVaultTokens.of(sheetCtx);
+          final sheetBody = SafeArea(
+            top: false,
+            child: Material(
+              type: MaterialType.transparency,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        key: const ValueKey('import_source_sheet_handle'),
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: tokens.borderDefault,
+                          borderRadius: FilmVaultRadii.fullAll,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _buildContent(
+                      context,
+                      sheetCtx,
+                      tokens,
+                      roll,
+                      isCompact: true,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          // Liquid Glass：底部抽屉 T3 玻璃外壳（顶部圆角 26）
+          if (tokens.isLiquidGlass) {
+            return GlassSurface(
+              key: const ValueKey('import_source_sheet'),
+              tier: GlassTier.modal,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(tokens.glass.radiusModal),
+              ),
+              child: sheetBody,
+            );
+          }
           return Container(
             key: const ValueKey('import_source_sheet'),
             decoration: BoxDecoration(
@@ -39,39 +87,7 @@ class ImportSourceDialog {
                 top: BorderSide(color: tokens.borderDefault, width: 1),
               ),
             ),
-            child: SafeArea(
-              top: false,
-              child: Material(
-                type: MaterialType.transparency,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 36,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: tokens.borderDefault,
-                            borderRadius: FilmVaultRadii.fullAll,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      _buildContent(
-                        context,
-                        sheetCtx,
-                        tokens,
-                        roll,
-                        isCompact: true,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            child: sheetBody,
           );
         },
       );
@@ -83,6 +99,19 @@ class ImportSourceDialog {
       barrierColor: FilmVaultTokens.of(context).bgScrim,
       builder: (dialogCtx) {
         final tokens = FilmVaultTokens.of(dialogCtx);
+        final panelBody = Material(
+          type: MaterialType.transparency,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: _buildContent(
+              context,
+              dialogCtx,
+              tokens,
+              roll,
+              isCompact: false,
+            ),
+          ),
+        );
         return Dialog(
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
@@ -90,29 +119,25 @@ class ImportSourceDialog {
           insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 468),
-            child: Container(
-              key: const ValueKey('import_source_dialog'),
-              decoration: BoxDecoration(
-                color: tokens.bgSurfaceElevated,
-                borderRadius: FilmVaultRadii.lgAll,
-                border: Border.all(color: tokens.borderDefault, width: 1),
-                boxShadow: tokens.modalShadow,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Material(
-                type: MaterialType.transparency,
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: _buildContent(
-                    context,
-                    dialogCtx,
-                    tokens,
-                    roll,
-                    isCompact: false,
+            child: tokens.isLiquidGlass
+                ? GlassSurface(
+                    key: const ValueKey('import_source_dialog'),
+                    tier: GlassTier.modal,
+                    borderRadius:
+                        BorderRadius.circular(tokens.glass.radiusModal),
+                    child: panelBody,
+                  )
+                : Container(
+                    key: const ValueKey('import_source_dialog'),
+                    decoration: BoxDecoration(
+                      color: tokens.bgSurfaceElevated,
+                      borderRadius: FilmVaultRadii.lgAll,
+                      border: Border.all(color: tokens.borderDefault, width: 1),
+                      boxShadow: tokens.modalShadow,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: panelBody,
                   ),
-                ),
-              ),
-            ),
           ),
         );
       },
@@ -139,7 +164,7 @@ class ImportSourceDialog {
               height: 36,
               decoration: BoxDecoration(
                 color: tokens.accentSoft,
-                borderRadius: FilmVaultRadii.smAll,
+                borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
               ),
               child: Icon(
                 Icons.add_photo_alternate_outlined,
@@ -187,14 +212,20 @@ class ImportSourceDialog {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        // Liquid Glass：顶栏自然融入玻璃主体，1px borderSubtle 轻分隔
+        if (tokens.isLiquidGlass) ...[
+          const SizedBox(height: 12),
+          Divider(height: 1, thickness: 1, color: tokens.borderSubtle),
+          const SizedBox(height: 14),
+        ] else
+          const SizedBox(height: 14),
 
         // 安全备份说明条
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: tokens.bgSurfaceSubtle,
-            borderRadius: FilmVaultRadii.smAll,
+            borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
             border: Border.all(color: tokens.borderSubtle, width: 1),
           ),
           child: Row(
@@ -434,13 +465,14 @@ class _ImportSourceCardState extends State<_ImportSourceCard> {
     final tokens = widget.tokens;
     final bgColor = _hovered ? tokens.accentSoft : tokens.bgSurface;
     final borderColor = _hovered ? tokens.accentBg : tokens.borderSubtle;
+    final cardRadius = BorderRadius.circular(tokens.glass.radiusCard);
 
     final iconBox = Container(
       width: 44,
       height: 44,
       decoration: BoxDecoration(
         color: _hovered ? tokens.bgSurfaceElevated : widget.accentTint,
-        borderRadius: FilmVaultRadii.smAll,
+        borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
         border: Border.all(
           color: _hovered
               ? tokens.accentBg.withValues(alpha: 0.35)
@@ -457,11 +489,11 @@ class _ImportSourceCardState extends State<_ImportSourceCard> {
       onExit: (_) => setState(() => _hovered = false),
       child: Material(
         color: bgColor,
-        borderRadius: FilmVaultRadii.mdAll,
+        borderRadius: cardRadius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.onTap,
-          borderRadius: FilmVaultRadii.mdAll,
+          borderRadius: cardRadius,
           hoverColor: Colors.transparent,
           splashColor: tokens.accentSoft,
           child: AnimatedContainer(
@@ -471,7 +503,7 @@ class _ImportSourceCardState extends State<_ImportSourceCard> {
             ),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              borderRadius: FilmVaultRadii.mdAll,
+              borderRadius: cardRadius,
               border: Border.all(color: borderColor, width: 1),
             ),
             child: widget.stacked

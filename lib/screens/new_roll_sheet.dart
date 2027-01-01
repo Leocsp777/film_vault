@@ -9,6 +9,8 @@ import '../theme/app_theme.dart';
 import '../widgets/add_camera_dialog.dart';
 import '../widgets/film_date_picker_dialog.dart';
 import '../widgets/film_negative_icon.dart';
+import '../widgets/glass/ambient_canvas.dart';
+import '../widgets/glass/glass_surface.dart';
 
 /// 新建 / 编辑胶卷弹窗：
 /// - 宽屏（>=720px）：居中 680px 双栏 Dialog（左栏核心必填区 / 右栏扩展档案区），
@@ -34,6 +36,7 @@ class NewRollSheet extends StatefulWidget {
     String? initialCameraModel,
     FilmRoll? roll,
   }) {
+    final tokens = FilmVaultTokens.of(context);
     final isCompact = MediaQuery.sizeOf(context).width < dialogBreakpoint;
 
     if (isCompact) {
@@ -42,6 +45,7 @@ class NewRollSheet extends StatefulWidget {
         isScrollControlled: true,
         useSafeArea: false,
         backgroundColor: Colors.transparent,
+        barrierColor: tokens.isLiquidGlass ? tokens.bgScrim : null,
         elevation: 0,
         builder: (context) => NewRollSheet(
           initialCameraModel: initialCameraModel,
@@ -305,8 +309,6 @@ class _NewRollSheetState extends State<NewRollSheet> {
         return tokens.statusShooting;
       case RollStatus.developed:
         return tokens.statusDeveloped;
-      case RollStatus.archived:
-        return tokens.statusArchived;
     }
   }
 
@@ -316,8 +318,6 @@ class _NewRollSheetState extends State<NewRollSheet> {
         return tokens.statusShootingBg;
       case RollStatus.developed:
         return tokens.statusDevelopedBg;
-      case RollStatus.archived:
-        return tokens.statusArchivedBg;
     }
   }
 
@@ -490,6 +490,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
   @override
   Widget build(BuildContext context) {
     final tokens = FilmVaultTokens.of(context);
+    final liquid = tokens.isLiquidGlass;
     final screenSize = MediaQuery.sizeOf(context);
     final isCompact = screenSize.width < NewRollSheet.dialogBreakpoint;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
@@ -524,11 +525,11 @@ class _NewRollSheetState extends State<NewRollSheet> {
     );
 
     if (isCompact) {
-      return Container(
+      final sheet = Container(
         key: const ValueKey('new_roll_fullscreen_sheet'),
         height: screenSize.height,
         padding: EdgeInsets.only(bottom: bottomInset),
-        color: tokens.bgSurfaceElevated,
+        color: liquid ? Colors.transparent : tokens.bgSurfaceElevated,
         child: SafeArea(
           top: true,
           bottom: false,
@@ -538,8 +539,14 @@ class _NewRollSheetState extends State<NewRollSheet> {
           ),
         ),
       );
+      // Liquid Glass：全屏 Sheet 外层包裹静态冷银盐 AmbientCanvas(1.0)
+      if (liquid) {
+        return AmbientCanvas(intensity: 1.0, child: sheet);
+      }
+      return sheet;
     }
 
+    final modalRadius = BorderRadius.circular(tokens.glass.radiusModal);
     return Dialog(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
@@ -550,21 +557,34 @@ class _NewRollSheetState extends State<NewRollSheet> {
           maxWidth: NewRollSheet.dialogWidth,
           maxHeight: screenSize.height * 0.90,
         ),
-        child: Container(
-          key: const ValueKey('new_roll_dialog'),
-          width: NewRollSheet.dialogWidth,
-          decoration: BoxDecoration(
-            color: tokens.bgSurfaceElevated,
-            borderRadius: FilmVaultRadii.lgAll,
-            border: Border.all(color: tokens.borderDefault, width: 1),
-            boxShadow: tokens.modalShadow,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Material(
-            type: MaterialType.transparency,
-            child: content,
-          ),
-        ),
+        child: liquid
+            ? GlassSurface(
+                key: const ValueKey('new_roll_dialog'),
+                tier: GlassTier.modal,
+                borderRadius: modalRadius,
+                child: SizedBox(
+                  width: NewRollSheet.dialogWidth,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: content,
+                  ),
+                ),
+              )
+            : Container(
+                key: const ValueKey('new_roll_dialog'),
+                width: NewRollSheet.dialogWidth,
+                decoration: BoxDecoration(
+                  color: tokens.bgSurfaceElevated,
+                  borderRadius: FilmVaultRadii.lgAll,
+                  border: Border.all(color: tokens.borderDefault, width: 1),
+                  boxShadow: tokens.modalShadow,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: content,
+                ),
+              ),
       ),
     );
   }
@@ -776,19 +796,19 @@ class _NewRollSheetState extends State<NewRollSheet> {
         vertical: isCompact ? 12 : 9,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: FilmVaultRadii.smAll,
+        borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
         borderSide: BorderSide(color: tokens.borderSubtle, width: 1),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: FilmVaultRadii.smAll,
+        borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
         borderSide: BorderSide(color: tokens.accentBg, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: FilmVaultRadii.smAll,
+        borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
         borderSide: BorderSide(color: tokens.danger, width: 1),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: FilmVaultRadii.smAll,
+        borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
         borderSide: BorderSide(color: tokens.danger, width: 1.5),
       ),
     );
@@ -939,7 +959,7 @@ class _NewRollSheetState extends State<NewRollSheet> {
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             color: tokens.bgSurfaceSubtle,
-            borderRadius: FilmVaultRadii.smAll,
+            borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
             border: Border.all(color: tokens.borderSubtle, width: 1),
           ),
           child: Row(
@@ -952,18 +972,21 @@ class _NewRollSheetState extends State<NewRollSheet> {
                       final selected = _selectedStatus == status;
                       final fg = _statusFg(tokens, status);
                       final bg = _statusBg(tokens, status);
+                      final itemRadius = tokens.isLiquidGlass
+                          ? BorderRadius.circular(tokens.glass.radiusControl - 3)
+                          : FilmVaultRadii.xsAll;
                       return Semantics(
                         selected: selected,
                         button: true,
                         child: Material(
                           key: ValueKey('new_roll_status_${status.name}'),
                           color: selected ? bg : Colors.transparent,
-                          borderRadius: FilmVaultRadii.xsAll,
+                          borderRadius: itemRadius,
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: () =>
                                 setState(() => _selectedStatus = status),
-                            borderRadius: FilmVaultRadii.xsAll,
+                            borderRadius: itemRadius,
                             hoverColor: tokens.bgSurfaceHover,
                             child: SizedBox(
                               height: isCompact ? 40 : 30,
@@ -1432,8 +1455,9 @@ class _NewRollSheetState extends State<NewRollSheet> {
                       minimumSize: Size(0, buttonHeight),
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       foregroundColor: tokens.textSecondary,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: FilmVaultRadii.smAll,
+                      shape: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(tokens.glass.radiusControl),
                       ),
                     ),
                     child: Text(
@@ -1473,8 +1497,8 @@ class _NewRollSheetState extends State<NewRollSheet> {
         shadowColor: Colors.transparent,
         minimumSize: Size(0, height),
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        shape: const RoundedRectangleBorder(
-          borderRadius: FilmVaultRadii.smAll,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
         ),
         textStyle: const TextStyle(
           fontSize: 13.5,
@@ -1531,14 +1555,15 @@ class _PillOption extends StatelessWidget {
     final bg = selected ? tokens.accentSoft : tokens.bgSurfaceSubtle;
     final borderColor = selected ? tokens.accentBg : tokens.borderSubtle;
     final minH = compact ? FilmVaultSpacing.minTouch : 28.0;
+    final radius = BorderRadius.circular(tokens.glass.radiusControl);
 
     return Material(
       color: bg,
-      borderRadius: FilmVaultRadii.smAll,
+      borderRadius: radius,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: FilmVaultRadii.smAll,
+        borderRadius: radius,
         hoverColor: tokens.bgSurfaceHover,
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: minH),
@@ -1548,7 +1573,7 @@ class _PillOption extends StatelessWidget {
               vertical: 4,
             ),
             decoration: BoxDecoration(
-              borderRadius: FilmVaultRadii.smAll,
+              borderRadius: radius,
               border: Border.all(
                 color: borderColor,
                 width: selected ? 1.5 : 1,
@@ -1599,6 +1624,7 @@ class _FilmStockPickerSheet extends StatefulWidget {
     required List<String> filmStocks,
     String initialQuery = '',
   }) {
+    final tokens = FilmVaultTokens.of(context);
     final isCompact =
         MediaQuery.sizeOf(context).width < NewRollSheet.dialogBreakpoint;
 
@@ -1607,6 +1633,7 @@ class _FilmStockPickerSheet extends StatefulWidget {
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
+        barrierColor: tokens.isLiquidGlass ? tokens.bgScrim : null,
         elevation: 0,
         builder: (_) => _FilmStockPickerSheet(
           filmStocks: filmStocks,
@@ -1617,7 +1644,7 @@ class _FilmStockPickerSheet extends StatefulWidget {
 
     return showDialog<String>(
       context: context,
-      barrierColor: FilmVaultTokens.of(context).bgScrim,
+      barrierColor: tokens.bgScrim,
       builder: (_) => _FilmStockPickerSheet(
         filmStocks: filmStocks,
         initialQuery: initialQuery,
@@ -1819,11 +1846,13 @@ class _FilmStockPickerSheetState extends State<_FilmStockPickerSheet> {
                         )
                       : null,
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: FilmVaultRadii.smAll,
+                    borderRadius:
+                        BorderRadius.circular(tokens.glass.radiusControl),
                     borderSide: BorderSide(color: tokens.borderSubtle, width: 1),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: FilmVaultRadii.smAll,
+                    borderRadius:
+                        BorderRadius.circular(tokens.glass.radiusControl),
                     borderSide: BorderSide(color: tokens.accentBg, width: 1.5),
                   ),
                 ),
@@ -1843,6 +1872,24 @@ class _FilmStockPickerSheetState extends State<_FilmStockPickerSheet> {
     );
 
     if (isCompact) {
+      final sheetChild = SizedBox(
+        height: screenSize.height * 0.80,
+        child: Padding(
+          padding:
+              EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          child: Material(type: MaterialType.transparency, child: content),
+        ),
+      );
+      if (tokens.isLiquidGlass) {
+        return GlassSurface(
+          key: const ValueKey('stock_picker_sheet'),
+          tier: GlassTier.modal,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(tokens.glass.radiusModal),
+          ),
+          child: sheetChild,
+        );
+      }
       return Container(
         key: const ValueKey('stock_picker_sheet'),
         height: screenSize.height * 0.80,
@@ -1860,6 +1907,7 @@ class _FilmStockPickerSheetState extends State<_FilmStockPickerSheet> {
       );
     }
 
+    final modalRadius = BorderRadius.circular(tokens.glass.radiusModal);
     return Dialog(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
@@ -1870,18 +1918,29 @@ class _FilmStockPickerSheetState extends State<_FilmStockPickerSheet> {
           maxWidth: 460,
           maxHeight: screenSize.height * 0.78,
         ),
-        child: Container(
-          key: const ValueKey('stock_picker_dialog'),
-          height: screenSize.height * 0.78,
-          decoration: BoxDecoration(
-            color: tokens.bgSurfaceElevated,
-            borderRadius: FilmVaultRadii.lgAll,
-            border: Border.all(color: tokens.borderDefault, width: 1),
-            boxShadow: tokens.modalShadow,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Material(type: MaterialType.transparency, child: content),
-        ),
+        child: tokens.isLiquidGlass
+            ? GlassSurface(
+                key: const ValueKey('stock_picker_dialog'),
+                tier: GlassTier.modal,
+                borderRadius: modalRadius,
+                child: SizedBox(
+                  width: 460,
+                  height: screenSize.height * 0.78,
+                  child: Material(type: MaterialType.transparency, child: content),
+                ),
+              )
+            : Container(
+                key: const ValueKey('stock_picker_dialog'),
+                height: screenSize.height * 0.78,
+                decoration: BoxDecoration(
+                  color: tokens.bgSurfaceElevated,
+                  borderRadius: FilmVaultRadii.lgAll,
+                  border: Border.all(color: tokens.borderDefault, width: 1),
+                  boxShadow: tokens.modalShadow,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Material(type: MaterialType.transparency, child: content),
+              ),
       ),
     );
   }
@@ -1919,8 +1978,9 @@ class _FilmStockPickerSheetState extends State<_FilmStockPickerSheet> {
                     backgroundColor: tokens.accentBg,
                     foregroundColor: tokens.textOnAccent,
                     elevation: 0,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: FilmVaultRadii.smAll,
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(tokens.glass.radiusControl),
                     ),
                   ),
                   onPressed: () =>
@@ -1965,13 +2025,14 @@ class _FilmStockPickerSheetState extends State<_FilmStockPickerSheet> {
               final dotColor = tokens.emulsionColor(stock);
               final isCurrent =
                   stock.toLowerCase() == widget.initialQuery.toLowerCase();
+              final listRadius = BorderRadius.circular(tokens.glass.radiusControl);
               return SizedBox(
                 height: listItemHeight,
                 child: Material(
                   color: isCurrent ? tokens.accentSoft : Colors.transparent,
-                  borderRadius: FilmVaultRadii.smAll,
+                  borderRadius: listRadius,
                   child: InkWell(
-                    borderRadius: FilmVaultRadii.smAll,
+                    borderRadius: listRadius,
                     hoverColor: tokens.bgSurfaceSubtle,
                     onTap: () => Navigator.of(context).pop(stock),
                     child: Padding(

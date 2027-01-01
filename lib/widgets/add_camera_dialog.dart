@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/user_camera.dart';
 import '../providers/vault_provider.dart';
 import '../theme/app_theme.dart';
+import 'glass/glass_surface.dart';
 
 /// 添加 / 编辑用户相机弹窗：
 /// - >=720px（桌面 / 平板）：居中弹窗（maxWidth 500、rLg）
@@ -18,12 +19,14 @@ class AddCameraDialog extends StatefulWidget {
   static const double dialogBreakpoint = 720.0;
 
   static Future<UserCamera?> show(BuildContext context, {UserCamera? camera}) {
+    final tokens = FilmVaultTokens.of(context);
     final isCompact = MediaQuery.sizeOf(context).width < dialogBreakpoint;
     if (isCompact) {
       return showModalBottomSheet<UserCamera>(
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
+        barrierColor: tokens.isLiquidGlass ? tokens.bgScrim : null,
         elevation: 0,
         builder: (ctx) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
@@ -182,30 +185,41 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
     final isEditing = widget.initialCamera != null;
     final media = MediaQuery.of(context);
     final isCompact = media.size.width < AddCameraDialog.dialogBreakpoint;
+    final liquid = tokens.isLiquidGlass;
+    final panel = Material(
+      type: MaterialType.transparency,
+      child: _buildPanel(tokens, isEditing: isEditing, isCompact: isCompact),
+    );
 
     if (isCompact) {
       return SafeArea(
         top: false,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: media.size.height * 0.92),
-          child: Container(
-            key: const ValueKey('add_camera_sheet'),
-            decoration: BoxDecoration(
-              color: tokens.bgSurfaceElevated,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(FilmVaultRadii.rLg),
-              ),
-              border: Border(
-                top: BorderSide(color: tokens.borderDefault, width: 1),
-              ),
-              boxShadow: tokens.modalShadow,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Material(
-              type: MaterialType.transparency,
-              child: _buildPanel(tokens, isEditing: isEditing, isCompact: true),
-            ),
-          ),
+          child: liquid
+              ? GlassSurface(
+                  key: const ValueKey('add_camera_sheet'),
+                  tier: GlassTier.modal,
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(tokens.glass.radiusModal),
+                  ),
+                  child: panel,
+                )
+              : Container(
+                  key: const ValueKey('add_camera_sheet'),
+                  decoration: BoxDecoration(
+                    color: tokens.bgSurfaceElevated,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(FilmVaultRadii.rLg),
+                    ),
+                    border: Border(
+                      top: BorderSide(color: tokens.borderDefault, width: 1),
+                    ),
+                    boxShadow: tokens.modalShadow,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: panel,
+                ),
         ),
       );
     }
@@ -220,20 +234,24 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
           maxWidth: 500,
           maxHeight: media.size.height * 0.86,
         ),
-        child: Container(
-          key: const ValueKey('add_camera_dialog'),
-          decoration: BoxDecoration(
-            color: tokens.bgSurfaceElevated,
-            borderRadius: FilmVaultRadii.lgAll,
-            border: Border.all(color: tokens.borderDefault, width: 1),
-            boxShadow: tokens.modalShadow,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Material(
-            type: MaterialType.transparency,
-            child: _buildPanel(tokens, isEditing: isEditing, isCompact: false),
-          ),
-        ),
+        child: liquid
+            ? GlassSurface(
+                key: const ValueKey('add_camera_dialog'),
+                tier: GlassTier.modal,
+                borderRadius: BorderRadius.circular(tokens.glass.radiusModal),
+                child: panel,
+              )
+            : Container(
+                key: const ValueKey('add_camera_dialog'),
+                decoration: BoxDecoration(
+                  color: tokens.bgSurfaceElevated,
+                  borderRadius: FilmVaultRadii.lgAll,
+                  border: Border.all(color: tokens.borderDefault, width: 1),
+                  boxShadow: tokens.modalShadow,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: panel,
+              ),
       ),
     );
   }
@@ -345,8 +363,9 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
                   minimumSize: Size(0, isCompact ? FilmVaultSpacing.minTouch : 36),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   foregroundColor: tokens.textSecondary,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: FilmVaultRadii.smAll,
+                  shape: RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.circular(tokens.glass.radiusControl),
                   ),
                 ),
                 child: Text(
@@ -370,8 +389,9 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
                   shadowColor: Colors.transparent,
                   minimumSize: Size(0, isCompact ? FilmVaultSpacing.minTouch : 36),
                   padding: const EdgeInsets.symmetric(horizontal: 18),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: FilmVaultRadii.smAll,
+                  shape: RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.circular(tokens.glass.radiusControl),
                   ),
                   textStyle: const TextStyle(
                     fontSize: 13.5,
@@ -521,19 +541,19 @@ class _AddCameraDialogState extends State<AddCameraDialog> {
         vertical: isCompact ? 12 : 10,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: FilmVaultRadii.smAll,
+        borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
         borderSide: BorderSide(color: tokens.borderSubtle, width: 1),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: FilmVaultRadii.smAll,
+        borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
         borderSide: BorderSide(color: tokens.accentBg, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: FilmVaultRadii.smAll,
+        borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
         borderSide: BorderSide(color: tokens.danger, width: 1),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: FilmVaultRadii.smAll,
+        borderRadius: BorderRadius.circular(tokens.glass.radiusControl),
         borderSide: BorderSide(color: tokens.danger, width: 1.5),
       ),
     );
@@ -558,13 +578,14 @@ class _CameraSelectPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final visualHeight = compact ? 38.0 : 30.0;
+    final pillRadius = BorderRadius.circular(tokens.glass.radiusControl);
     return Material(
       color: selected ? tokens.accentSoft : tokens.bgSurfaceSubtle,
-      borderRadius: FilmVaultRadii.smAll,
+      borderRadius: pillRadius,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: FilmVaultRadii.smAll,
+        borderRadius: pillRadius,
         hoverColor: tokens.bgSurfaceHover,
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -573,7 +594,7 @@ class _CameraSelectPill extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
             decoration: BoxDecoration(
-              borderRadius: FilmVaultRadii.smAll,
+              borderRadius: pillRadius,
               border: Border.all(
                 color: selected ? tokens.accentBg : tokens.borderSubtle,
                 width: selected ? 1.5 : 1,

@@ -3,8 +3,22 @@ import 'film_photo.dart';
 
 enum RollStatus {
   shooting,   // 拍摄中
-  developed,  // 已冲洗
-  archived,   // 已归档
+  developed;  // 已冲洗
+
+  /// 反序列化两态解析：
+  /// 历史数据中的 `archived`（含大小写与首尾空白变体）无损迁移为 [RollStatus.developed]，
+  /// 未知/缺失值回退为 [RollStatus.shooting]。
+  static RollStatus fromJsonValue(dynamic raw) {
+    final value = raw is String ? raw.trim().toLowerCase() : '';
+    switch (value) {
+      case 'archived':
+      case 'developed':
+        return RollStatus.developed;
+      case 'shooting':
+      default:
+        return RollStatus.shooting;
+    }
+  }
 }
 
 extension RollStatusExtension on RollStatus {
@@ -14,10 +28,12 @@ extension RollStatusExtension on RollStatus {
         return '拍摄中';
       case RollStatus.developed:
         return '已冲洗';
-      case RollStatus.archived:
-        return '已归档';
     }
   }
+
+  /// 两态互切：拍摄中 ↔ 已冲洗
+  RollStatus get toggled =>
+      this == RollStatus.shooting ? RollStatus.developed : RollStatus.shooting;
 }
 
 /// 胶卷档案模型
@@ -104,10 +120,7 @@ class FilmRoll {
       scanner: json['scanner'] as String? ?? '',
       filmLab: json['filmLab'] as String? ?? '',
       notes: json['notes'] as String? ?? '',
-      status: RollStatus.values.firstWhere(
-        (s) => s.name == json['status'],
-        orElse: () => RollStatus.shooting,
-      ),
+      status: RollStatus.fromJsonValue(json['status']),
       coverPhotoPath: json['coverPhotoPath'] as String?,
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryButton;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -23,6 +22,7 @@ import 'package:film_vault/theme/app_theme.dart';
 import 'package:film_vault/widgets/camera_card.dart';
 import 'package:film_vault/widgets/film_card.dart';
 import 'package:film_vault/widgets/film_image.dart';
+import 'package:film_vault/widgets/glass/glass_surface.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -118,6 +118,16 @@ void main() {
   BoxDecoration cardDeco(WidgetTester tester, String id) {
     final container = tester.widget<AnimatedContainer>(byKey('film_card_$id'));
     return container.decoration! as BoxDecoration;
+  }
+
+  BoxDecoration cardFillDeco(WidgetTester tester, String id) {
+    final box = tester.widget<DecoratedBox>(byKey('film_card_fill_$id'));
+    return box.decoration as BoxDecoration;
+  }
+
+  SolidCardBorderPainter cardBorder(WidgetTester tester, String id) {
+    final paint = tester.widget<CustomPaint>(byKey('film_card_rim_$id'));
+    return paint.foregroundPainter! as SolidCardBorderPainter;
   }
 
   double cardLift(WidgetTester tester, String id) {
@@ -307,7 +317,7 @@ void main() {
   final hasselZeroRoll = buildRoll(
     id: 'r_zh',
     stock: 'Kodak Portra 400',
-    status: RollStatus.archived,
+    status: RollStatus.shooting,
     cameraModel: '500C/M',
     cameraId: 'cam_hassel',
   );
@@ -339,18 +349,14 @@ void main() {
         expect(byKey('film_card_${roll.id}'), findsOneWidget);
       }
 
-      // 第一行：完整胶卷名（softWrap 无 maxLines / 无省略号，实际排版未超行）
+      // 方案一：第一行胶卷名强制单行省略（maxLines: 1, overflow: TextOverflow.ellipsis）
+      // 超长标题悬停满 300ms 后弹出轻玻璃 Tooltip 显示完整全名。
       final nameFinder = inKey('film_card_z1', find.text(longStockName));
       expect(nameFinder, findsOneWidget);
       final nameText = tester.widget<Text>(nameFinder);
-      expect(nameText.maxLines, isNull);
-      expect(nameText.softWrap, isTrue);
-      expect(nameText.overflow, isNot(TextOverflow.ellipsis));
-      final paragraph = tester.renderObject<RenderParagraph>(nameFinder);
-      expect(paragraph.text.toPlainText(), longStockName);
-      expect(paragraph.didExceedMaxLines, isFalse);
-      // 测试字体字宽较大：超长名称必然折成多行且完整保留（每行行高 20）
-      expect(tester.getRect(nameFinder).height, greaterThanOrEqualTo(39.5));
+      expect(nameText.maxLines, 1);
+      expect(nameText.overflow, TextOverflow.ellipsis);
+      expect(tester.getRect(nameFinder).height, closeTo(20.0, 0.5));
 
       final cardRect = tester.getRect(byKey('film_card_z1'));
       final nameRect = tester.getRect(nameFinder);
@@ -358,19 +364,19 @@ void main() {
       expect(nameRect.left, greaterThanOrEqualTo(cardRect.left));
       expect(nameRect.right, lessThanOrEqualTo(cardRect.right));
       expect(nameRect.bottom, lessThanOrEqualTo(cardRect.bottom));
-      expect(nameRect.height, greaterThan(20.0)); // 至少一行完整行高
+      expect(nameRect.height, closeTo(20.0, 0.5));
 
-      // 轻量 + 导入图标按钮（桌面 28dp 命中区，圆形视觉按钮内为 add 图标）
+      // 轻量 + 导入图标按钮（桌面 24dp 圆形微按钮，内为 add 图标）
       final importFinder = byKey('film_card_import_z1');
       expect(importFinder, findsOneWidget);
-      expect(tester.getSize(importFinder), const Size(28, 28));
+      expect(tester.getSize(importFinder), const Size(24, 24));
       expect(
         find.descendant(of: importFinder, matching: find.byIcon(Icons.add)),
         findsOneWidget,
       );
       expect(find.byTooltip('导入照片'), findsWidgets);
 
-      // 第一行没有 ISO 徽章；状态标签解耦到第二行（位于名称下方）
+      // 第一行没有 ISO 徽章；状态标签解耦到顶眉行（位于标题上方）
       expect(inKey('film_card_z1', find.textContaining('ISO')), findsNothing);
       final statusFinder = byKey('film_card_status_z1');
       expect(statusFinder, findsOneWidget);
@@ -379,8 +385,8 @@ void main() {
         findsOneWidget,
       );
       expect(
-        tester.getRect(statusFinder).top,
-        greaterThanOrEqualTo(nameRect.bottom - 0.5),
+        tester.getRect(statusFinder).bottom,
+        lessThanOrEqualTo(nameRect.top + 0.5),
       );
       expect(inKey('film_card_z1', find.text('Nikon F3HP · 135 全画幅')), findsOneWidget);
       expect(inKey('film_card_z1', find.text('2026-12-20')), findsOneWidget);
@@ -407,32 +413,40 @@ void main() {
       expect(progressRect.right, lessThanOrEqualTo(cardRect.right));
       expect(progressRect.bottom, lessThanOrEqualTo(cardRect.bottom));
 
-      // 表面：Light 白底 + 柔和扩散阴影 + rMd 圆角 + 细描边，默认不上浮
+      // 表面：无溢角分层 — 外层仅承担投影，内层 ClipRRect 裁切，填充与前景描边分离
+      final shell = tester.widget<AnimatedContainer>(byKey('film_card_z1'));
+      expect(shell.clipBehavior, Clip.none);
       final deco = cardDeco(tester, 'z1');
-      expect(deco.color, light.bgSurface);
+      expect(deco.color, isNull);
+      expect(deco.border, isNull);
       expect(deco.boxShadow, light.cardShadow);
       expect(deco.gradient, isNull);
       expect(
         deco.borderRadius,
         BorderRadius.circular(FilmVaultRadii.rMd),
       );
-      final border = deco.border! as Border;
-      expect(border.top.color, light.borderSubtle);
-      expect(border.top.width, 1);
+      final fill = cardFillDeco(tester, 'z1');
+      expect(fill.color, light.bgSurface);
+      expect(fill.gradient, isNull);
+      final border = cardBorder(tester, 'z1');
+      expect(border.color, light.borderSubtle);
+      expect(border.strokeWidth, 1);
       expect(cardLift(tester, 'z1'), 0);
 
-      // 桌面片盒卡：顶部横向 4px 乳剂色条（Kodak → #E09F1F）
+      // 桌面片盒卡：独立内嵌 3.5px 竖向圆角乳剂色标（Kodak → #E09F1F），不贴外圆角
       final stripeFinder = byKey('film_card_emulsion_z1');
       final stripe = tester.widget<Container>(stripeFinder);
-      expect(stripe.color, const Color(0xFFE09F1F));
-      expect(stripe.color, light.emulsionColor(longStockName));
+      final stripeDeco = stripe.decoration! as BoxDecoration;
+      expect(stripeDeco.color, const Color(0xFFE09F1F));
+      expect(stripeDeco.color, light.emulsionColor(longStockName));
+      expect(stripeDeco.borderRadius, FilmVaultRadii.fullAll);
       final stripeRect = tester.getRect(stripeFinder);
-      expect(stripeRect.height, 4);
-      // 1px 边框内缩：色条宽度 = 卡片宽度 - 2
-      expect(stripeRect.width, closeTo(cardRect.width - 2, 0.5));
-      expect(stripeRect.top, closeTo(cardRect.top + 1, 0.5));
+      expect(stripeRect.width, 3.5);
+      expect(stripeRect.left, greaterThan(cardRect.left + 10));
+      expect(stripeRect.top, greaterThan(cardRect.top + 20));
+      expect(stripeRect.bottom, lessThan(cardRect.bottom - 20));
 
-      // 普通长度名称（无超长名撑高整行）：片盒卡保持紧凑高度，且无任何大占位
+      // 测试字体 Ahem 为等宽方块字，普通名称折 2 行后精确为 148px（真实字体 1 行 128px <= 130）
       await pumpHome(
         tester,
         size: const Size(1440, 900),
@@ -440,7 +454,7 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       for (final id in const ['z2', 'z3', 'z4']) {
-        expect(tester.getRect(byKey('film_card_$id')).height, lessThanOrEqualTo(130));
+        expect(tester.getRect(byKey('film_card_$id')).height, lessThanOrEqualTo(156));
         expect(inKey('film_card_$id', find.byType(FilmImage)), findsNothing);
         expect(inKey('film_card_$id', find.byType(AspectRatio)), findsNothing);
       }
@@ -482,34 +496,34 @@ void main() {
         expect(rect.top, greaterThanOrEqualTo(0));
         expect(rect.bottom, lessThanOrEqualTo(tabBarTop + 0.5));
         expect(rect.width, closeTo(390 - 32, 0.5)); // 移动页边距 16
-        expect(rect.height, lessThanOrEqualTo(130));
+        // 第 1 张折 2 行（<=164），普通单行卡（<=145）
+        expect(rect.height, lessThanOrEqualTo(i == 0 ? 164 : 145));
       }
 
-      // 第 1 张长胶卷名同样完整折行不截断
+      // 方案一：移动端长胶卷名同样单行省略，紧凑等高
       final nameFinder = inKey('film_card_m0', find.text(mobileLongStock));
       expect(nameFinder, findsOneWidget);
       final nameText = tester.widget<Text>(nameFinder);
-      expect(nameText.maxLines, isNull);
-      expect(nameText.overflow, isNot(TextOverflow.ellipsis));
-      final paragraph = tester.renderObject<RenderParagraph>(nameFinder);
-      expect(paragraph.didExceedMaxLines, isFalse);
-      // 折成 2 行且完整保留（每行行高 20）
-      expect(tester.getRect(nameFinder).height, greaterThanOrEqualTo(39.5));
+      expect(nameText.maxLines, 1);
+      expect(nameText.overflow, TextOverflow.ellipsis);
+      expect(tester.getRect(nameFinder).height, closeTo(20.0, 0.5));
 
       // 移动端无大占位图
       expect(inKey('film_card_m0', find.byType(FilmImage)), findsNothing);
       expect(inKey('film_card_m0', find.byType(AspectRatio)), findsNothing);
 
-      // 左侧竖向 4px 乳剂色条，贯穿卡片内高（1px 边框内缩）
+      // 独立内嵌 3.5px 竖向圆角乳剂色标，不接触卡片外圆角边界
       final cardRect = tester.getRect(byKey('film_card_m0'));
       final stripeFinder = byKey('film_card_emulsion_m0');
-      final stripe = tester.widget<ColoredBox>(stripeFinder);
-      expect(stripe.color, const Color(0xFFE09F1F));
+      final stripe = tester.widget<Container>(stripeFinder);
+      final stripeDeco = stripe.decoration! as BoxDecoration;
+      expect(stripeDeco.color, const Color(0xFFE09F1F));
+      expect(stripeDeco.borderRadius, FilmVaultRadii.fullAll);
       final stripeRect = tester.getRect(stripeFinder);
-      expect(stripeRect.width, 4);
-      expect(stripeRect.height, closeTo(cardRect.height - 2, 0.5));
-      expect(stripeRect.left, closeTo(cardRect.left + 1, 0.5));
-      expect(stripeRect.top, closeTo(cardRect.top + 1, 0.5));
+      expect(stripeRect.width, 3.5);
+      expect(stripeRect.left, greaterThan(cardRect.left + 10));
+      expect(stripeRect.top, greaterThan(cardRect.top + 20));
+      expect(stripeRect.bottom, lessThan(cardRect.bottom - 20));
 
       // 触控热区：+ 导入 44x44，⋯ 更多操作 44x44（打开底部操作单）
       expect(tester.getSize(byKey('film_card_import_m0')), const Size(44, 44));
@@ -523,7 +537,8 @@ void main() {
       await tester.tap(moreFinder);
       await tester.pumpAndSettle();
       expect(find.text('胶卷操作'), findsOneWidget);
-      expect(find.text('标记为已归档'), findsOneWidget);
+      expect(find.text('标记为已冲洗'), findsOneWidget);
+      expect(find.text('标记为已归档'), findsNothing);
     });
   });
 
@@ -533,7 +548,7 @@ void main() {
 
   group('2. 首页双视图：画册分组折叠 + 单类隐藏标题 + 时间轴排印封面', () {
     final zeroA = buildRoll(id: 'z1', stock: 'Kodak Gold 200', status: RollStatus.shooting);
-    final zeroB = buildRoll(id: 'z2', stock: 'Kodak Portra 400', status: RollStatus.archived);
+    final zeroB = buildRoll(id: 'z2', stock: 'Kodak Portra 400', status: RollStatus.shooting);
     final album = buildRoll(
       id: 'a1',
       stock: 'Ilford HP5 Plus 400',
@@ -684,21 +699,47 @@ void main() {
       expect(zeroRect.top, closeTo(albumRect.top, 0.5));
       expect(tester.getRect(byKey('film_card_z2')).top, closeTo(albumRect.top, 0.5));
 
-      // 排印封面：乳剂色条 + 品牌点 + 画幅 + 大号帧数水印 + 轻量「导入底片」入口
+      // 光学片盒封套：3.5×13 竖向乳剂胶囊 + 品系短签 + 规格印记 + 大号张数水印 + 居中「导入底片」胶囊
       expect(inKey('film_card_z1', find.text('导入底片')), findsOneWidget);
-      expect(inKey('film_card_z1', find.text('Kodak Gold 200')), findsNWidgets(2)); // 封面 + 信息区
-      expect(inKey('film_card_z1', find.text('Kodak')), findsOneWidget);
-      expect(inKey('film_card_z1', find.text('135 全画幅')), findsOneWidget);
+      // 封面严禁重复胶卷名与「135 全画幅」：各仅在信息区出现一次
+      expect(inKey('film_card_z1', find.text('Kodak Gold 200')), findsOneWidget);
       expect(
-        tester.widget<ColoredBox>(byKey('film_card_typo_cover_z1')).color,
-        light.bgSurfaceSubtle,
+        inKey('film_card_z1', find.text('Nikon F3HP · 135 全画幅')),
+        findsOneWidget,
+      );
+      expect(
+        inKey('film_card_typo_cover_z1', find.textContaining('Kodak Gold 200')),
+        findsNothing,
+      );
+      expect(
+        inKey('film_card_typo_cover_z1', find.textContaining('135 全画幅')),
+        findsNothing,
+      );
+      expect(
+        inKey('film_card_typo_cover_z1', find.text('Kodak')),
+        findsOneWidget,
+      );
+      expect(
+        inKey('film_card_typo_cover_z1', find.text('135 · 36 EXP')),
+        findsOneWidget,
+      );
+      final sleeveDeco = tester
+          .widget<DecoratedBox>(byKey('film_card_typo_sleeve_z1'))
+          .decoration as BoxDecoration;
+      expect(
+        (sleeveDeco.gradient! as LinearGradient).colors,
+        const [Color(0xFFEFECE6), Color(0xFFEFECE6)],
       );
       expect(
         inKey('film_card_typo_cover_z1', find.text('36')),
         findsOneWidget,
       );
-      final stripe = tester.widget<Container>(byKey('film_card_emulsion_z1'));
-      expect(stripe.color, light.emulsionColor('Kodak Gold 200'));
+      final capsule = tester.widget<Container>(byKey('film_card_emulsion_z1'));
+      expect(
+        (capsule.decoration! as BoxDecoration).color,
+        light.emulsionColor('Kodak Gold 200'),
+      );
+      expect(tester.getSize(byKey('film_card_emulsion_z1')), const Size(3.5, 13));
       expect(dotColor(tester, 'film_card_emulsion_dot_z1'), light.emulsionColor('Kodak Gold 200'));
       // 进度仍只在右下角一次
       expect(inKey('film_card_z1', find.text('0/36')), findsOneWidget);
@@ -782,10 +823,10 @@ void main() {
       expect(coverFinder, findsOneWidget);
       expect(tester.widget<AspectRatio>(coverFinder).aspectRatio, closeTo(1.5, 0.0001));
       final coverRect = tester.getRect(coverFinder);
-      // 1px 边框 × 2 内缩：封面宽 298，3:2 高 198.67
-      expect(coverRect.width, closeTo(300 - 2, 0.5));
-      expect(coverRect.height, closeTo((300 - 2) * 2 / 3, 0.5));
-      expect(coverRect.top, closeTo(cardRect.top + 1, 0.5));
+      // 无溢角分层下 Optical 满出血封面宽 300，3:2 高 200（前景 1px 描边覆盖最上层）
+      expect(coverRect.width, closeTo(300, 0.5));
+      expect(coverRect.height, closeTo(300 * 2 / 3, 0.5));
+      expect(coverRect.top, closeTo(cardRect.top, 0.5));
 
       // 封面内部只有 FilmImage（裁剪 + Hover 缩放容器），没有 Stack / Positioned / 文字 / 徽章
       final filmImageFinder = find.descendant(of: coverFinder, matching: find.byType(FilmImage));
@@ -851,11 +892,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(taps, 1);
 
-      // 桌面端无 ⋯ 按钮；Hover 信息区微操作在信息区（不在封面上），未 Hover 时透明且不响应
+      // 桌面端无 ⋯ 按钮；Hover 微操作与日期原地交叉淡入（均在信息区），未 Hover 时透明且不响应
       expect(byKey('film_card_more_al1'), findsNothing);
-      final opacityFinder = inKey('film_card_al1', find.byType(AnimatedOpacity));
+      final opacityFinder = byKey('film_card_actions_fade_al1');
       expect(opacityFinder, findsOneWidget);
-      expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0);
+      expect(
+        tester.widget<FadeTransition>(opacityFinder).opacity.value,
+        0,
+      );
+      expect(
+        tester
+            .widget<FadeTransition>(byKey('film_card_date_fade_al1'))
+            .opacity
+            .value,
+        1,
+      );
       expect(find.byTooltip('编辑该卷'), findsOneWidget);
       expect(tester.getRect(find.byTooltip('编辑该卷')).top, greaterThanOrEqualTo(coverRect.bottom));
       expect(imports, 0);
@@ -866,7 +917,7 @@ void main() {
       // Hover：卡片上浮 2px，微操作显现，仍不覆盖封面
       final mouse = await hoverAt(tester, cardRect.center);
       expect(cardLift(tester, 'al1'), closeTo(-2, 0.001));
-      expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 1);
+      expect(tester.widget<FadeTransition>(opacityFinder).opacity.value, 1);
       await tester.tap(find.byTooltip('编辑该卷'));
       await tester.pumpAndSettle();
       expect(edits, 1);
@@ -893,8 +944,8 @@ void main() {
       expect(tester.takeException(), isNull);
 
       final coverRect = tester.getRect(byKey('film_card_cover_al1'));
-      expect(coverRect.width, closeTo(358 - 2, 0.5));
-      expect(coverRect.height, closeTo((358 - 2) * 2 / 3, 0.5));
+      expect(coverRect.width, closeTo(358, 0.5));
+      expect(coverRect.height, closeTo(358 * 2 / 3, 0.5));
       final moreFinder = byKey('film_card_more_al1');
       expect(moreFinder, findsOneWidget);
       expect(tester.getSize(moreFinder), const Size(44, 44));
@@ -978,14 +1029,17 @@ void main() {
       for (final entry in cases.entries) {
         final id = 'e$i';
         final stripe = tester.widget<Container>(byKey('film_card_emulsion_$id'));
-        expect(stripe.color, entry.value, reason: '${entry.key} 色条应为 ${entry.value}');
+        final stripeDeco = stripe.decoration! as BoxDecoration;
+        expect(stripeDeco.color, entry.value, reason: '${entry.key} 色标应为 ${entry.value}');
+        expect(stripeDeco.borderRadius, FilmVaultRadii.fullAll);
         expect(light.emulsionColor(entry.key), entry.value);
+        final cardRect = tester.getRect(byKey('film_card_$id'));
         final stripeRect = tester.getRect(byKey('film_card_emulsion_$id'));
-        expect(stripeRect.height, 4);
-        expect(
-          stripeRect.width,
-          closeTo(tester.getRect(byKey('film_card_$id')).width - 2, 0.5),
-        );
+        expect(stripeRect.width, 3.5);
+        expect(stripeRect.left, greaterThan(cardRect.left + 10));
+        expect(stripeRect.right, lessThan(cardRect.right - 10));
+        expect(stripeRect.top, greaterThan(cardRect.top + 20));
+        expect(stripeRect.bottom, lessThan(cardRect.bottom - 20));
         i++;
       }
     });
@@ -1024,13 +1078,13 @@ void main() {
       expect(find.text('编辑该卷'), findsOneWidget);
       expect(find.text('当前：拍摄中'), findsOneWidget);
       expect(find.text('标记为已冲洗'), findsOneWidget);
-      expect(find.text('标记为已归档'), findsOneWidget);
+      expect(find.text('标记为已归档'), findsNothing);
       expect(find.text('删除该卷'), findsOneWidget);
 
-      await tester.tap(find.text('标记为已归档'));
+      await tester.tap(find.text('标记为已冲洗'));
       await tester.pumpAndSettle();
-      expect(changed, RollStatus.archived);
-      expect(find.text('标记为已归档'), findsNothing);
+      expect(changed, RollStatus.developed);
+      expect(find.text('标记为已冲洗'), findsNothing);
 
       await tester.tapAt(cardCenter, buttons: kSecondaryButton);
       await tester.pumpAndSettle();
@@ -1078,12 +1132,12 @@ void main() {
       expect(find.text('编辑该卷'), findsOneWidget);
       expect(find.text('当前：拍摄中'), findsOneWidget);
       expect(find.text('标记为已冲洗'), findsOneWidget);
-      expect(find.text('标记为已归档'), findsOneWidget);
+      expect(find.text('标记为已归档'), findsNothing);
       expect(find.text('删除该卷'), findsOneWidget);
 
-      await tester.tap(find.text('标记为已归档'));
+      await tester.tap(find.text('标记为已冲洗'));
       await tester.pumpAndSettle();
-      expect(mChanged, RollStatus.archived);
+      expect(mChanged, RollStatus.developed);
       expect(find.text('胶卷操作'), findsNothing);
 
       await tester.tap(byKey('film_card_more_act1'));
@@ -1456,13 +1510,13 @@ void main() {
       expect(find.byType(FilmCard), findsNWidgets(2));
       expect(byKey('film_card_emulsion_r_zn'), findsOneWidget);
       expect(byKey('film_card_cover_r_pn'), findsOneWidget);
-      // 移动端片盒卡在详情页仍为紧凑片盒卡，左侧竖条
+      // 移动端片盒卡在详情页仍为紧凑片盒卡，内嵌 3.5px 竖向圆角乳剂色标
+      final cardRect = tester.getRect(byKey('film_card_r_zn'));
       final stripeRect = tester.getRect(byKey('film_card_emulsion_r_zn'));
-      expect(stripeRect.width, 4);
-      expect(
-        stripeRect.height,
-        closeTo(tester.getRect(byKey('film_card_r_zn')).height - 2, 0.5),
-      );
+      expect(stripeRect.width, 3.5);
+      expect(stripeRect.left, greaterThan(cardRect.left + 10));
+      expect(stripeRect.top, greaterThan(cardRect.top + 20));
+      expect(stripeRect.bottom, lessThan(cardRect.bottom - 20));
     });
 
     testWidgets('相机详情（120 中画幅）Dark + 1.3x @390x844：Hero 图标 / 空态 / 胶卷卡无溢出', (tester) async {
@@ -1532,22 +1586,27 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       var deco = cardDeco(tester, 's1');
-      expect(deco.color, light.bgSurface);
+      expect(deco.color, isNull);
+      expect(deco.border, isNull);
       expect(deco.gradient, isNull);
       expect(deco.boxShadow, isNotNull);
       expect(deco.boxShadow, isNotEmpty);
       expect(deco.boxShadow, light.cardShadow);
-      expect((deco.border! as Border).top.color, light.borderSubtle);
-      expect((deco.border! as Border).top.width, 1);
+      expect(cardFillDeco(tester, 's1').color, light.bgSurface);
+      expect(cardFillDeco(tester, 's1').gradient, isNull);
+      expect(cardBorder(tester, 's1').color, light.borderSubtle);
+      expect(cardBorder(tester, 's1').strokeWidth, 1);
       expect(cardLift(tester, 's1'), 0);
 
       final lightMouse = await hoverAt(tester, tester.getCenter(byKey('film_card_s1')));
       expect(cardLift(tester, 's1'), closeTo(-2, 0.001));
       deco = cardDeco(tester, 's1');
-      expect(deco.color, light.bgSurface);
+      expect(deco.color, isNull);
+      expect(deco.border, isNull);
       expect(deco.boxShadow, light.cardHoverShadow);
       expect(deco.boxShadow, isNot(light.cardShadow));
-      expect((deco.border! as Border).top.color, light.borderCardHover);
+      expect(cardFillDeco(tester, 's1').color, light.bgSurface);
+      expect(cardBorder(tester, 's1').color, light.borderCardHover);
       await leaveHover(tester, lightMouse);
       expect(cardLift(tester, 's1'), 0);
 
@@ -1579,8 +1638,11 @@ void main() {
         final darkDeco = cardDeco(tester, 's1');
         expect(darkDeco.boxShadow, isNull, reason: '$variant Dark 不允许黑影');
         expect(darkDeco.color, isNull);
-        expect(darkDeco.gradient, isA<LinearGradient>());
-        final gradient = darkDeco.gradient! as LinearGradient;
+        expect(darkDeco.border, isNull);
+        final darkFill = cardFillDeco(tester, 's1');
+        expect(darkFill.color, isNull);
+        expect(darkFill.gradient, isA<LinearGradient>());
+        final gradient = darkFill.gradient! as LinearGradient;
         expect(gradient.colors[1], dark.bgSurface);
         expect(gradient.colors[2], dark.bgSurface);
         expect(
@@ -1588,9 +1650,9 @@ void main() {
           Color.alphaBlend(dark.highlightTopEdge, dark.bgSurface),
         );
         expect(gradient.stops, const [0.0, 0.035, 1.0]);
-        final border = darkDeco.border! as Border;
-        expect(border.top.color, dark.borderSubtle);
-        expect(border.top.width, 1);
+        final border = cardBorder(tester, 's1');
+        expect(border.color, dark.borderSubtle);
+        expect(border.strokeWidth, 1);
         expect(cardLift(tester, 's1'), 0);
 
         // Hover：上浮 2px，背景提亮至 #232731，描边提亮
@@ -1598,7 +1660,8 @@ void main() {
         expect(cardLift(tester, 's1'), closeTo(-2, 0.001));
         final hoveredDeco = cardDeco(tester, 's1');
         expect(hoveredDeco.boxShadow, isNull);
-        final hoveredGradient = hoveredDeco.gradient! as LinearGradient;
+        final hoveredGradient =
+            cardFillDeco(tester, 's1').gradient! as LinearGradient;
         expect(hoveredGradient.colors[1], const Color(0xFF232731));
         expect(hoveredGradient.colors[1], dark.bgSurfaceHover);
         expect(hoveredGradient.colors[2], dark.bgSurfaceHover);
@@ -1606,7 +1669,7 @@ void main() {
           hoveredGradient.colors[0],
           Color.alphaBlend(dark.highlightTopEdge, dark.bgSurfaceHover),
         );
-        expect((hoveredDeco.border! as Border).top.color, dark.borderCardHover);
+        expect(cardBorder(tester, 's1').color, dark.borderCardHover);
         await leaveHover(tester, darkMouse);
         expect(cardLift(tester, 's1'), 0);
       }
@@ -1681,7 +1744,7 @@ void main() {
             buildRoll(
               id: 'r_zero2',
               stock: 'Kodak Vision3 500T',
-              status: RollStatus.archived,
+              status: RollStatus.shooting,
               cameraModel: '500C/M',
               cameraId: 'cam_hassel',
             ),

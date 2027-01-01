@@ -16,6 +16,7 @@ import 'package:film_vault/theme/app_theme.dart';
 import 'package:film_vault/widgets/add_camera_dialog.dart';
 import 'package:film_vault/widgets/camera_card.dart';
 import 'package:film_vault/widgets/film_image.dart';
+import 'package:film_vault/widgets/glass/glass_surface.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -129,20 +130,29 @@ void main() {
     )));
     await tester.pumpAndSettle();
 
-    // Light：rMd(14) + 1px 细描边 + 柔和扩散阴影（不再是零阴影大封面卡）
-    final animated = tester.widget<AnimatedContainer>(find.descendant(
-      of: find.byType(CameraCard),
-      matching: find.byType(AnimatedContainer),
-    ));
-    final deco = animated.decoration as BoxDecoration;
-    expect(deco.color, FilmVaultTokens.light.bgSurface);
-    expect(deco.borderRadius, BorderRadius.circular(FilmVaultRadii.rMd));
-    expect((deco.border as Border).top.width, 1.0);
-    expect(
-      (deco.border as Border).top.color,
-      FilmVaultTokens.light.borderSubtle,
+    // Light：无溢角分层（外层仅承担投影，内层填充 bgSurface + 前景 1px 细描边）
+    final animated = tester.widget<AnimatedContainer>(
+      find.byKey(const ValueKey('camera_card_cam-1234abcd-xyz')),
     );
+    expect(animated.clipBehavior, Clip.none);
+    final deco = animated.decoration as BoxDecoration;
+    expect(deco.color, isNull);
+    expect(deco.border, isNull);
+    expect(deco.borderRadius, BorderRadius.circular(FilmVaultRadii.rMd));
     expect(deco.boxShadow, FilmVaultTokens.light.cardShadow);
+    final fillDeco = tester
+        .widget<DecoratedBox>(
+          find.byKey(const ValueKey('camera_card_fill_cam-1234abcd-xyz')),
+        )
+        .decoration as BoxDecoration;
+    expect(fillDeco.color, FilmVaultTokens.light.bgSurface);
+    final border = tester
+        .widget<CustomPaint>(
+          find.byKey(const ValueKey('camera_card_rim_cam-1234abcd-xyz')),
+        )
+        .foregroundPainter! as SolidCardBorderPainter;
+    expect(border.strokeWidth, 1.0);
+    expect(border.color, FilmVaultTokens.light.borderSubtle);
 
     // 旧的大封面 / 英文计数 / SN 占位已彻底移除
     expect(find.byType(FilmImage), findsNothing);
@@ -383,18 +393,27 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    final animated = tester.widget<AnimatedContainer>(find.descendant(
-      of: find.byType(CameraCard),
-      matching: find.byType(AnimatedContainer),
-    ));
+    final animated = tester.widget<AnimatedContainer>(
+      find.byKey(const ValueKey('camera_card_c_dark')),
+    );
+    expect(animated.clipBehavior, Clip.none);
     final deco = animated.decoration as BoxDecoration;
     expect(deco.boxShadow, isNull);
-    expect(deco.gradient, isA<LinearGradient>());
-    expect((deco.border as Border).top.width, 1.0);
-    expect(
-      (deco.border as Border).top.color,
-      FilmVaultTokens.dark.borderSubtle,
-    );
+    expect(deco.color, isNull);
+    expect(deco.border, isNull);
+    final fillDeco = tester
+        .widget<DecoratedBox>(
+          find.byKey(const ValueKey('camera_card_fill_c_dark')),
+        )
+        .decoration as BoxDecoration;
+    expect(fillDeco.gradient, isA<LinearGradient>());
+    final border = tester
+        .widget<CustomPaint>(
+          find.byKey(const ValueKey('camera_card_rim_c_dark')),
+        )
+        .foregroundPainter! as SolidCardBorderPainter;
+    expect(border.strokeWidth, 1.0);
+    expect(border.color, FilmVaultTokens.dark.borderSubtle);
     expect(find.text('1 卷胶片 · 0 张底片'), findsOneWidget);
   });
 
@@ -688,7 +707,7 @@ void main() {
         // 切到相机库（宽屏/桌面侧栏文字 / 平板导览轨 tooltip / 移动底部 Tab）
         final width = size.width;
         if (width >= 1024) {
-          await tester.tap(find.text('相机机身').first);
+          await tester.tap(find.byKey(const ValueKey('vault_nav_cameras')));
         } else if (width >= 600) {
           await tester.tap(find.byTooltip('相机机身'));
         } else {

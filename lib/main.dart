@@ -44,16 +44,21 @@ class FilmVaultApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 仅监听 SettingsProvider 的 themeMode 变化，避免胶卷/相机数据变动触发全局 MaterialApp 重建
-    return Selector<SettingsProvider, ThemeMode>(
-      selector: (_, settings) => settings.themeMode,
-      builder: (context, themeMode, _) {
+    // 仅监听 SettingsProvider 的界面风格与亮暗模式变化，避免胶卷/相机数据变动触发全局 MaterialApp 重建
+    return Selector<SettingsProvider, ({ThemeStyle style, ThemeMode mode})>(
+      selector: (_, settings) => (
+        style: settings.themeStyle,
+        mode: settings.themeMode,
+      ),
+      builder: (context, state, _) {
         return MaterialApp(
           title: 'FilmVault',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: themeMode,
+          theme: AppTheme.themeFor(state.style, Brightness.light),
+          darkTheme: AppTheme.themeFor(state.style, Brightness.dark),
+          themeMode: state.mode,
+          themeAnimationDuration: const Duration(milliseconds: 280),
+          themeAnimationCurve: const Cubic(0.22, 1, 0.36, 1),
           // 中文本地化支持 (针对系统日期与时间选择器)
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,

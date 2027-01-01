@@ -952,6 +952,7 @@ class _CameraDetailScreenState extends State<CameraDetailScreen> {
               rolls: items,
               desktop: desktop,
               baseStyle: DefaultTextStyle.of(context).style,
+              isLiquid: FilmVaultTokens.of(context).isLiquidGlass,
             );
       return SliverPadding(
         padding: EdgeInsets.fromLTRB(hPad, topPadding, hPad, 0),

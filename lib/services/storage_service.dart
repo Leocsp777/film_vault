@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/film_roll.dart';
 import '../models/user_camera.dart';
+import '../theme/theme_style.dart';
 
 enum StorageMode {
   defaultSandbox, // 系统默认 (C: 文档 / Mac沙盒 / 移动端应用沙盒)
@@ -55,6 +56,7 @@ class StorageService {
   static const String _customStoragePathKey = 'film_vault_custom_storage_path';
   static const String _rollSortOrderKey = 'film_vault_roll_sort_order';
   static const String _themeModeKey = 'film_vault_theme_mode';
+  static const String _themeStyleKey = 'film_vault_theme_style';
 
   final String? _overrideDefaultRootDir;
   final String? _overridePortableRootDir;
@@ -656,6 +658,30 @@ class StorageService {
     } catch (e) {
       if (e is VaultStorageException) rethrow;
       throw VaultStorageException('保存主题偏好失败：$e', e);
+    }
+  }
+
+  /// 获取保存的界面风格设置（缺省或非法值一律回退默认 [ThemeStyle.opticalGallery]）
+  Future<ThemeStyle> getThemeStyle() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return ThemeStyle.fromStorage(prefs.getString(_themeStyleKey));
+    } catch (_) {
+      return ThemeStyle.opticalGallery;
+    }
+  }
+
+  /// 保存界面风格偏好设置（与主题模式独立存储、互不干扰）
+  Future<void> setThemeStyle(ThemeStyle style) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ok = await prefs.setString(_themeStyleKey, style.storageKeyValue);
+      if (!ok) {
+        throw const VaultStorageException('保存界面风格偏好失败');
+      }
+    } catch (e) {
+      if (e is VaultStorageException) rethrow;
+      throw VaultStorageException('保存界面风格偏好失败：$e', e);
     }
   }
 

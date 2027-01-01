@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'glass/glass_surface.dart';
 
 enum _PickerMode { day, month, year }
 
@@ -120,6 +121,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
   @override
   Widget build(BuildContext context) {
     final tokens = FilmVaultTokens.of(context);
+    final liquid = tokens.isLiquidGlass;
     final weekdayStr = _weekdays[_selectedDate.weekday - 1];
     final isCompact = MediaQuery.sizeOf(context).width < _dialogBreakpoint;
     final touch = isCompact;
@@ -152,6 +154,10 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
             ),
           );
 
+    final panelBody = Material(
+      type: MaterialType.transparency,
+      child: content,
+    );
     return Dialog(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
@@ -162,20 +168,24 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: isCompact ? 344 : 518),
-        child: Container(
-          key: const ValueKey('film_date_picker_dialog'),
-          decoration: BoxDecoration(
-            color: tokens.bgSurfaceElevated,
-            borderRadius: FilmVaultRadii.lgAll,
-            border: Border.all(color: tokens.borderDefault, width: 1),
-            boxShadow: tokens.modalShadow,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Material(
-            type: MaterialType.transparency,
-            child: content,
-          ),
-        ),
+        child: liquid
+            ? GlassSurface(
+                key: const ValueKey('film_date_picker_dialog'),
+                tier: GlassTier.modal,
+                borderRadius: BorderRadius.circular(tokens.glass.radiusModal),
+                child: panelBody,
+              )
+            : Container(
+                key: const ValueKey('film_date_picker_dialog'),
+                decoration: BoxDecoration(
+                  color: tokens.bgSurfaceElevated,
+                  borderRadius: FilmVaultRadii.lgAll,
+                  border: Border.all(color: tokens.borderDefault, width: 1),
+                  boxShadow: tokens.modalShadow,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: panelBody,
+              ),
       ),
     );
   }
@@ -183,7 +193,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
   Widget _buildPreviewPanel(FilmVaultTokens tokens, String weekdayStr) {
     return Container(
       width: 174,
-      color: tokens.bgSurfaceSubtle,
+      color: tokens.isLiquidGlass ? Colors.transparent : tokens.bgSurfaceSubtle,
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,7 +255,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
 
   Widget _buildCompactHeader(FilmVaultTokens tokens, String weekdayStr) {
     return Container(
-      color: tokens.bgSurfaceSubtle,
+      color: tokens.isLiquidGlass ? Colors.transparent : tokens.bgSurfaceSubtle,
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,7 +318,8 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
 
     return Container(
       width: width,
-      color: tokens.bgSurfaceElevated,
+      color:
+          tokens.isLiquidGlass ? Colors.transparent : tokens.bgSurfaceElevated,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -377,8 +388,9 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                     minimumSize: Size(64, buttonHeight),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     foregroundColor: tokens.textSecondary,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: FilmVaultRadii.smAll,
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(tokens.glass.radiusControl),
                     ),
                   ),
                   child: Text(
@@ -399,8 +411,9 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                     shadowColor: Colors.transparent,
                     minimumSize: Size(84, buttonHeight),
                     padding: const EdgeInsets.symmetric(horizontal: 18),
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: FilmVaultRadii.smAll,
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(tokens.glass.radiusControl),
                     ),
                   ),
                   child: Text(
@@ -426,10 +439,11 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
             ? '${_displayedMonth.year}年 选择月份'
             : '${_displayedMonth.year}年${_displayedMonth.month}月';
 
+    final controlRadius = BorderRadius.circular(tokens.glass.radiusControl);
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: FilmVaultRadii.smAll,
+        borderRadius: controlRadius,
         hoverColor: tokens.bgSurfaceSubtle,
         onTap: () {
           if (_mode == _PickerMode.day) {
@@ -569,18 +583,21 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
     required bool selected,
     required VoidCallback onTap,
   }) {
+    final cellRadius = tokens.isLiquidGlass
+        ? BorderRadius.circular(tokens.glass.radiusControl)
+        : FilmVaultRadii.xsAll;
     return Material(
       color: selected ? tokens.accentBg : Colors.transparent,
-      borderRadius: FilmVaultRadii.xsAll,
+      borderRadius: cellRadius,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: FilmVaultRadii.xsAll,
+        borderRadius: cellRadius,
         hoverColor: tokens.bgSurfaceSubtle,
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            borderRadius: FilmVaultRadii.xsAll,
+            borderRadius: cellRadius,
             border: Border.all(
               color: selected ? tokens.accentBg : tokens.borderSubtle,
               width: selected ? 1.5 : 1,
@@ -669,13 +686,16 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                   textColor = tokens.textPrimary;
                 }
 
+                final dayCellRadius = tokens.isLiquidGlass
+                    ? BorderRadius.circular(tokens.glass.radiusControl)
+                    : FilmVaultRadii.xsAll;
                 return Material(
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: isOutOfRange
                         ? null
                         : () => setState(() => _selectedDate = date),
-                    borderRadius: FilmVaultRadii.xsAll,
+                    borderRadius: dayCellRadius,
                     hoverColor: tokens.bgSurfaceSubtle,
                     child: Container(
                       alignment: Alignment.center,
@@ -683,7 +703,7 @@ class _FilmDatePickerDialogState extends State<FilmDatePickerDialog> {
                         color: isSelected
                             ? tokens.accentSoft
                             : Colors.transparent,
-                        borderRadius: FilmVaultRadii.xsAll,
+                        borderRadius: dayCellRadius,
                         border: isSelected
                             ? Border.all(color: tokens.accentBg, width: 1.5)
                             : isToday

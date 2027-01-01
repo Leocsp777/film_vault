@@ -96,14 +96,7 @@ void main() {
       ),
     ],
   );
-  final archivedRoll = buildRoll(
-    id: 'r_archived',
-    stock: 'Kodak Portra 400',
-    status: RollStatus.archived,
-    cameraModel: 'Nikon F3HP',
-    cameraId: 'cam_nikon',
-  );
-  final allRolls = [shootingRoll, developedRoll, archivedRoll];
+  final allRolls = [shootingRoll, developedRoll];
   final allCameras = [
     UserCamera(
       id: 'cam_nikon',
@@ -189,8 +182,6 @@ void main() {
       expect(t.statusShootingBg, const Color(0x1A15803D));
       expect(t.statusDeveloped, const Color(0xFF2454D6));
       expect(t.statusDevelopedBg, const Color(0x1A2454D6));
-      expect(t.statusArchived, const Color(0xFF575B66));
-      expect(t.statusArchivedBg, const Color(0x1A575B66));
       expect(t.danger, const Color(0xFFC81E1E));
       expect(t.dangerBg, const Color(0x14C81E1E));
     });
@@ -219,8 +210,6 @@ void main() {
       expect(t.statusShootingBg, const Color(0x244ADE80));
       expect(t.statusDeveloped, const Color(0xFF7AA5FF));
       expect(t.statusDevelopedBg, const Color(0x247AA5FF));
-      expect(t.statusArchived, const Color(0xFF9CA3AF));
-      expect(t.statusArchivedBg, const Color(0x249CA3AF));
       expect(t.danger, const Color(0xFFF87171));
       expect(t.dangerBg, const Color(0x24F87171));
     });
@@ -283,19 +272,44 @@ void main() {
       expect(VaultBreakpoint.fromWidth(800), VaultBreakpoint.tablet);
       expect(VaultBreakpoint.fromWidth(390), VaultBreakpoint.mobile);
 
+      // 字体体系与原型 HTML 1:1：Inter（内嵌）+ JetBrains Mono（内嵌）
+      expect(FilmVaultType.sansFamily, 'Inter');
+      expect(FilmVaultType.sansFallback, contains('PingFang SC'));
+      expect(FilmVaultType.monoFamily, 'JetBrains Mono');
+      expect(FilmVaultType.monoFallback, contains('SF Mono'));
+      expect(FilmVaultType.monoFallback, contains('PingFang SC'));
       expect(FilmVaultType.displayTitle(desktop: true).fontSize, 24.0);
       expect(FilmVaultType.displayTitle(desktop: false).fontSize, 20.0);
       expect(FilmVaultType.displayTitle(desktop: true).fontWeight, FontWeight.w700);
-      expect(FilmVaultType.pageTitle(desktop: true).fontSize, 19.0);
-      expect(FilmVaultType.pageTitle(desktop: false).fontSize, 18.0);
-      expect(FilmVaultType.sectionTitle().fontSize, 15.5);
+      expect(FilmVaultType.pageTitle(desktop: true).fontSize, 15.0);
+      expect(FilmVaultType.pageTitle(desktop: false).fontSize, 16.0);
+      expect(FilmVaultType.pageTitle(desktop: true).fontWeight, FontWeight.w700);
+      expect(FilmVaultType.pageTitle(desktop: true).fontFamily, FilmVaultType.sansFamily);
+      expect(FilmVaultType.sectionTitle().fontSize, 15.0);
+      expect(FilmVaultType.sectionTitle().fontWeight, FontWeight.w700);
       expect(FilmVaultType.cardTitle(desktop: true).fontSize, 14.5);
       expect(FilmVaultType.cardTitle(desktop: false).fontSize, 15.0);
+      expect(FilmVaultType.cardTitle(desktop: true).fontWeight, FontWeight.w700);
+      expect(FilmVaultType.cardTitle(desktop: true).height, closeTo(20.0 / 14.5, 0.0001));
       expect(FilmVaultType.body(desktop: true).fontSize, 13.5);
       expect(FilmVaultType.body(desktop: false).fontSize, 14.0);
+      expect(FilmVaultType.body(desktop: true).fontFamily, FilmVaultType.sansFamily);
       expect(FilmVaultType.caption().fontSize, 12.5);
       expect(FilmVaultType.microMono().fontSize, 11.0);
+      expect(FilmVaultType.microMono().fontFamily, FilmVaultType.monoFamily);
+      expect(FilmVaultType.microMono().fontWeight, FontWeight.w400);
       expect(FilmVaultType.microMono().fontFeatures, contains(const FontFeature.tabularFigures()));
+      expect(FilmVaultType.mono(fontSize: 11.5).fontFamily, FilmVaultType.monoFamily);
+      expect(FilmVaultType.mono(fontSize: 11.5).fontFeatures, contains(const FontFeature.tabularFigures()));
+      // 搜索框专用字阶：紧凑对称行高 + even 行距 + 强制 strut
+      expect(FilmVaultType.searchInput(compact: false).fontSize, 12.5);
+      expect(FilmVaultType.searchInput(compact: false).height, 1.25);
+      expect(
+        FilmVaultType.searchInput(compact: false).leadingDistribution,
+        TextLeadingDistribution.even,
+      );
+      expect(FilmVaultType.searchStrut(compact: false).forceStrutHeight, isTrue);
+      expect(FilmVaultType.searchStrut(compact: false).height, 1.25);
     });
 
     test('Light 卡片柔和扩散阴影；Dark 禁用黑影并改用边框提亮 + 顶部微高光 + Hover 提亮', () {
@@ -415,15 +429,23 @@ void main() {
       expect(find.byKey(const ValueKey('vault_rail')), findsNothing);
       expect(find.byKey(const ValueKey('vault_mobile_tabbar')), findsNothing);
 
-      // 品牌：6 叶片光圈 Logo 32 + FilmVault
+      // 品牌：6 叶片光圈 Logo 32 + FilmVault + 35MM ARCHIVE 副标
       final brandLogo = find.descendant(of: sidebar, matching: find.byType(ApertureLogo));
       expect(brandLogo, findsOneWidget);
       expect(tester.getSize(brandLogo), const Size(32, 32));
       expect(find.descendant(of: sidebar, matching: find.text('FilmVault')), findsOneWidget);
+      expect(find.descendant(of: sidebar, matching: find.text('35MM ARCHIVE')), findsOneWidget);
 
-      // 主导航 + 3 态实时计数
-      expect(find.descendant(of: sidebar, matching: find.text('胶卷档案')), findsOneWidget);
-      expect(find.descendant(of: sidebar, matching: find.text('相机机身')), findsOneWidget);
+      // 「胶卷状态」分组：全部/拍摄中/已冲洗 同级平齐（无二次缩进，无「已归档」）
+      expect(find.descendant(of: sidebar, matching: find.text('胶卷状态')), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('vault_nav_rolls')), matching: find.text('全部')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('vault_nav_rolls')), matching: find.text('2')),
+        findsOneWidget,
+      );
       expect(
         find.descendant(of: find.byKey(const ValueKey('vault_status_shooting')), matching: find.text('拍摄中')),
         findsOneWidget,
@@ -436,26 +458,42 @@ void main() {
         find.descendant(of: find.byKey(const ValueKey('vault_status_developed')), matching: find.text('1')),
         findsOneWidget,
       );
+      expect(find.byKey(const ValueKey('vault_status_archived')), findsNothing);
+      expect(find.descendant(of: sidebar, matching: find.text('已归档')), findsNothing);
+      // 3 项严格同级左对齐
+      final allLeft = tester.getRect(find.byKey(const ValueKey('vault_nav_rolls'))).left;
+      expect(tester.getRect(find.byKey(const ValueKey('vault_status_shooting'))).left, allLeft);
+      expect(tester.getRect(find.byKey(const ValueKey('vault_status_developed'))).left, allLeft);
+
+      // 常用机身分组 + 右侧「管理 N」入口（保留 vault_nav_cameras Key 与真实管理功能）
+      expect(find.descendant(of: sidebar, matching: find.text('常用机身')), findsOneWidget);
+      expect(find.byKey(const ValueKey('vault_nav_cameras')), findsOneWidget);
       expect(
-        find.descendant(of: find.byKey(const ValueKey('vault_status_archived')), matching: find.text('1')),
+        find.descendant(of: find.byKey(const ValueKey('vault_nav_cameras')), matching: find.text('管理')),
         findsOneWidget,
       );
-
-      // 常用机身快捷过滤
-      expect(find.descendant(of: sidebar, matching: find.text('常用机身快捷过滤')), findsOneWidget);
       expect(find.byKey(const ValueKey('vault_camera_filter_cam_nikon')), findsOneWidget);
       expect(find.byKey(const ValueKey('vault_camera_filter_cam_leica')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('vault_camera_filter_cam_nikon')),
+          matching: find.byIcon(Icons.photo_camera_outlined),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.descendant(of: find.byKey(const ValueKey('vault_camera_filter_cam_nikon')), matching: find.text('Nikon F3HP')),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: find.byKey(const ValueKey('vault_camera_filter_cam_nikon')), matching: find.text('2')),
+        find.descendant(of: find.byKey(const ValueKey('vault_camera_filter_cam_nikon')), matching: find.text('1')),
         findsOneWidget,
       );
 
-      // 底部统计 + 设置入口
-      expect(find.text('3 卷 · 1 张底片'), findsOneWidget);
+      // 底部已移除「已入库底片」统计与进度条，仅保留清爽「设置」入口
+      expect(find.descendant(of: sidebar, matching: find.text('已入库底片')), findsNothing);
+      expect(find.byKey(const ValueKey('vault_sidebar_stats')), findsNothing);
+      expect(find.byKey(const ValueKey('vault_sidebar_progress')), findsNothing);
       expect(find.byKey(const ValueKey('vault_sidebar_settings')), findsOneWidget);
 
       // 顶栏：320 搜索胶囊 + 主操作按钮（光学钴蓝）
@@ -549,7 +587,7 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  // 5. 4 态筛选 / 视图切换 / 侧栏交互 / 快捷键
+  // 5. 两态筛选 / 视图切换 / 侧栏交互 / 快捷键
   // ---------------------------------------------------------------------------
 
   group('首页筛选与交互', () {
@@ -558,35 +596,33 @@ void main() {
           matching: find.text(text),
         );
 
-    testWidgets('桌面完整 4 态筛选（全部/拍摄中/已冲洗/已归档）+ 实时计数', (tester) async {
+    testWidgets('桌面完整 3 态筛选（全部/拍摄中/已冲洗）+ 实时计数，无「已归档」', (tester) async {
       await pumpHome(tester, size: const Size(1440, 900));
       expect(tester.takeException(), isNull);
       expect(inSegmented('全部'), findsOneWidget);
       expect(inSegmented('拍摄中'), findsOneWidget);
       expect(inSegmented('已冲洗'), findsOneWidget);
-      expect(inSegmented('已归档'), findsOneWidget);
-      expect(inSegmented('3'), findsOneWidget); // 全部
-      expect(inSegmented('1'), findsNWidgets(3)); // 三态各 1
+      expect(inSegmented('已归档'), findsNothing);
+      expect(inSegmented('2'), findsOneWidget); // 全部
+      expect(inSegmented('1'), findsNWidgets(2)); // 两态各 1
 
-      // 点击「已归档」筛选
-      await tester.tap(inSegmented('已归档'));
+      // 点击「拍摄中」筛选
+      await tester.tap(inSegmented('拍摄中'));
       await tester.pumpAndSettle();
-      expect(find.text('Kodak Portra 400'), findsOneWidget);
-      expect(find.text('Kodak Gold 200'), findsNothing);
+      expect(find.text('Kodak Gold 200'), findsOneWidget);
       expect(find.text('Ilford HP5 Plus 400'), findsNothing);
 
       // 点击「已冲洗」筛选
       await tester.tap(inSegmented('已冲洗'));
       await tester.pumpAndSettle();
       expect(find.text('Ilford HP5 Plus 400'), findsOneWidget);
-      expect(find.text('Kodak Portra 400'), findsNothing);
+      expect(find.text('Kodak Gold 200'), findsNothing);
 
       // 回到全部
       await tester.tap(inSegmented('全部'));
       await tester.pumpAndSettle();
       expect(find.text('Kodak Gold 200'), findsOneWidget);
       expect(find.text('Ilford HP5 Plus 400'), findsOneWidget);
-      expect(find.text('Kodak Portra 400'), findsOneWidget);
     });
 
     testWidgets('视图切换默认「画册分组」，可切换「时间轴」，无旧文案「分组显示/混排」', (tester) async {
@@ -612,27 +648,31 @@ void main() {
       expect(find.byKey(const ValueKey('rolls_view_grouped')), findsOneWidget);
     });
 
-    testWidgets('侧栏 3 态直达与常用机身快捷过滤（再点取消）', (tester) async {
+    testWidgets('侧栏两态直达与常用机身快捷过滤（再点取消）', (tester) async {
       await pumpHome(tester, size: const Size(1440, 900));
 
-      // 3 态直达
-      await tester.tap(find.byKey(const ValueKey('vault_status_archived')));
+      // 两态直达：已冲洗
+      await tester.tap(find.byKey(const ValueKey('vault_status_developed')));
       await tester.pumpAndSettle();
-      expect(find.text('Kodak Portra 400'), findsOneWidget);
+      expect(find.text('Ilford HP5 Plus 400'), findsOneWidget);
       expect(find.text('Kodak Gold 200'), findsNothing);
+
+      // 两态直达：拍摄中
+      await tester.tap(find.byKey(const ValueKey('vault_status_shooting')));
+      await tester.pumpAndSettle();
+      expect(find.text('Kodak Gold 200'), findsOneWidget);
       expect(find.text('Ilford HP5 Plus 400'), findsNothing);
 
       // 回到胶卷档案（全部）
       await tester.tap(find.byKey(const ValueKey('vault_nav_rolls')));
       await tester.pumpAndSettle();
       expect(find.text('Kodak Gold 200'), findsOneWidget);
-      expect(find.text('Kodak Portra 400'), findsOneWidget);
+      expect(find.text('Ilford HP5 Plus 400'), findsOneWidget);
 
-      // 常用机身过滤：Nikon F3HP → 2 卷
+      // 常用机身过滤：Nikon F3HP → 1 卷
       await tester.tap(find.byKey(const ValueKey('vault_camera_filter_cam_nikon')));
       await tester.pumpAndSettle();
       expect(find.text('Kodak Gold 200'), findsOneWidget);
-      expect(find.text('Kodak Portra 400'), findsOneWidget);
       expect(find.text('Ilford HP5 Plus 400'), findsNothing);
       expect(find.byKey(const ValueKey('vault_camera_filter_pill')), findsOneWidget);
 
@@ -659,14 +699,14 @@ void main() {
       expect(tester.widget<TextField>(fieldFinder).focusNode!.hasFocus, isTrue);
     });
 
-    testWidgets('移动端 4 态筛选与「画册分组 / 时间轴」切换可用且无溢出', (tester) async {
+    testWidgets('移动端 3 态筛选与「画册分组 / 时间轴」切换可用且无溢出', (tester) async {
       await pumpHome(tester, size: const Size(390, 844));
       expect(tester.takeException(), isNull);
       expect(inSegmented('全部'), findsOneWidget);
       expect(inSegmented('拍摄中'), findsOneWidget);
       expect(inSegmented('已冲洗'), findsOneWidget);
-      expect(inSegmented('已归档'), findsOneWidget);
-      expect(find.text('共 3 卷胶卷'), findsOneWidget);
+      expect(inSegmented('已归档'), findsNothing);
+      expect(find.text('共 2 卷胶卷'), findsOneWidget);
       expect(find.text('画册分组'), findsOneWidget);
       expect(find.text('时间轴'), findsOneWidget);
 

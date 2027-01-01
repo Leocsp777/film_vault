@@ -12,7 +12,9 @@ import '../widgets/add_camera_dialog.dart';
 import '../widgets/aperture_logo.dart';
 import '../widgets/camera_card.dart';
 import '../widgets/film_card.dart';
+import '../widgets/glass/glass_surface.dart';
 import '../widgets/import_source_dialog.dart';
+import '../widgets/sliding_segmented_control.dart';
 import '../widgets/storage_settings_dialog.dart';
 import '../widgets/vault_shell.dart';
 import 'camera_detail_screen.dart';
@@ -140,11 +142,15 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = FilmVaultTokens.of(context);
+    final liquid = tokens.isLiquidGlass;
+    final pageContext = context;
     final width = MediaQuery.sizeOf(context).width;
     final bp = VaultBreakpoint.fromWidth(width);
+    final topSafe = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
-      backgroundColor: tokens.bgCanvas,
+      backgroundColor: liquid ? Colors.transparent : tokens.bgCanvas,
+      extendBody: liquid && bp.isMobile,
       bottomNavigationBar: bp.isMobile
           ? VaultMobileTabBar(
               selectedTab: _selectedTab,
@@ -153,7 +159,9 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           : null,
       body: SafeArea(
-        top: true,
+        // 液态玻璃：内容全幅铺到状态栏下，由 VaultShell 的 AmbientCanvas 覆盖整屏；
+        // 光学画册：原顶部安全区缩进 100% 保留
+        top: !liquid,
         bottom: false,
         child: Consumer<VaultProvider>(
           builder: (context, provider, child) {
@@ -220,6 +228,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       query,
                     );
 
+                    final hasFilter = isRolls && rolls.isNotEmpty;
+                    final liquidTopInset = liquid
+                        ? _liquidContentTopInset(
+                            bp,
+                            hasFilter: hasFilter,
+                            topSafe: topSafe,
+                          )
+                        : 0.0;
+                    final liquidBottomInset = liquid && bp.isMobile
+                        ? VaultMobileTabBar.contentBottomInset(pageContext)
+                        : 0.0;
+
                     final content = isRolls
                         ? _buildRollsView(
                             context,
@@ -229,6 +249,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             compact: bp.isMobile,
                             expanded: bp.isSidebar,
                             hPad: bp.pagePadding,
+                            liquidTopInset: liquidTopInset,
+                            liquidBottomInset: liquidBottomInset,
                           )
                         : _buildCamerasView(
                             context,
@@ -238,6 +260,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             compact: bp.isMobile,
                             expanded: bp.isSidebar,
                             hPad: bp.pagePadding,
+                            liquidTopInset: liquidTopInset,
+                            liquidBottomInset: liquidBottomInset,
                           );
 
                     return VaultShell(
@@ -253,52 +277,68 @@ class _HomeScreenState extends State<HomeScreen> {
                       onToggleCameraFilter: _toggleCameraFilter,
                       onOpenSettings: () => SettingsDialog.show(context),
                       onBrandTap: _selectRollsAll,
-                      child: Column(
-                        children: [
-                          if (bp.isMobile)
-                            _buildMobileHeader(
+                      child: liquid
+                          ? _buildLiquidHomeContent(
                               context,
                               bp: bp,
+                              provider: provider,
+                              rolls: rolls,
+                              filteredRolls: filteredRolls,
                               count: count,
+                              activeCamera: activeCamera,
+                              isRolls: isRolls,
+                              topSafe: topSafe,
+                              content: content,
                             )
-                          else
-                            _buildDesktopTopBar(
-                              context,
-                              bp: bp,
-                              count: count,
-                              activeCamera: activeCamera,
+                          : Column(
+                              children: [
+                                if (bp.isMobile)
+                                  _buildMobileHeader(
+                                    context,
+                                    bp: bp,
+                                    count: count,
+                                  )
+                                else
+                                  _buildDesktopTopBar(
+                                    context,
+                                    bp: bp,
+                                    count: count,
+                                    activeCamera: activeCamera,
+                                  ),
+                                if (bp.isMobile && _showSearchBar)
+                                  Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      bp.pagePadding,
+                                      0,
+                                      bp.pagePadding,
+                                      8,
+                                    ),
+                                    child: _buildSearchField(context, bp: bp),
+                                  ),
+                                if (hasFilter)
+                                  _buildFilterBar(
+                                    context,
+                                    provider,
+                                    bp: bp,
+                                    totalCount: rolls.length,
+                                    shootingCount: rolls
+                                        .where(
+                                          (r) =>
+                                              r.status == RollStatus.shooting,
+                                        )
+                                        .length,
+                                    developedCount: rolls
+                                        .where(
+                                          (r) =>
+                                              r.status == RollStatus.developed,
+                                        )
+                                        .length,
+                                    filteredCount: filteredRolls.length,
+                                    activeCamera: activeCamera,
+                                  ),
+                                Expanded(child: content),
+                              ],
                             ),
-                          if (bp.isMobile && _showSearchBar)
-                            Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                bp.pagePadding,
-                                0,
-                                bp.pagePadding,
-                                8,
-                              ),
-                              child: _buildSearchField(context, bp: bp),
-                            ),
-                          if (isRolls && rolls.isNotEmpty)
-                            _buildFilterBar(
-                              context,
-                              provider,
-                              bp: bp,
-                              totalCount: rolls.length,
-                              shootingCount: rolls
-                                  .where((r) => r.status == RollStatus.shooting)
-                                  .length,
-                              developedCount: rolls
-                                  .where((r) => r.status == RollStatus.developed)
-                                  .length,
-                              archivedCount: rolls
-                                  .where((r) => r.status == RollStatus.archived)
-                                  .length,
-                              filteredCount: filteredRolls.length,
-                              activeCamera: activeCamera,
-                            ),
-                          Expanded(child: content),
-                        ],
-                      ),
                     );
                   },
                 ),
@@ -306,6 +346,314 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           },
         ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Apple Liquid Glass 首页：全幅滚动内容 + 顶部渐隐遮罩 + 悬浮玻璃浮岛
+  // ---------------------------------------------------------------------------
+
+  // 顶部浮岛高度预算（滚动列表首屏内容下移量；不含状态栏安全区）
+  static const double _liquidDesktopTopInset = 110; // 12 + 38 + 10 + (38 + 12)
+  static const double _liquidTabletTopInset = 154; // 12 + 38 + 10 + (38 + 8 + 36 + 12)
+  static const double _liquidMobileTopInset = 212; // 10 + 44 + 8 + 44 + 8 + (44 + 4 + 44 + 6)
+  static const double _liquidNoFilterTopInset = 64; // 12 + 38 + 14
+  static const double _liquidMobileNoFilterTopInset = 114; // 10 + 44 + 8 + 44 + 8
+
+  double _liquidContentTopInset(
+    VaultBreakpoint bp, {
+    required bool hasFilter,
+    required double topSafe,
+  }) {
+    if (bp.isMobile) {
+      return topSafe +
+          (hasFilter ? _liquidMobileTopInset : _liquidMobileNoFilterTopInset);
+    }
+    if (!hasFilter) return topSafe + _liquidNoFilterTopInset;
+    return topSafe +
+        (bp.isSidebar ? _liquidDesktopTopInset : _liquidTabletTopInset);
+  }
+
+  /// 液态玻璃内容区：Stack 叠放「滚动内容 → 顶部渐隐（零模糊、忽略指针）→ 悬浮玻璃浮岛」。
+  /// 卡片可从浮岛与移动端 Dock 下方穿透滚动，由真实 BackdropFilter 产生折射。
+  Widget _buildLiquidHomeContent(
+    BuildContext context, {
+    required VaultBreakpoint bp,
+    required VaultProvider provider,
+    required List<FilmRoll> rolls,
+    required List<FilmRoll> filteredRolls,
+    required int count,
+    required UserCamera? activeCamera,
+    required bool isRolls,
+    required double topSafe,
+    required Widget content,
+  }) {
+    final tokens = FilmVaultTokens.of(context);
+    final compact = bp.isMobile;
+    final showFilter = isRolls && rolls.isNotEmpty;
+    final islands = compact
+        ? _buildLiquidMobileIslands(
+            context,
+            bp: bp,
+            provider: provider,
+            rolls: rolls,
+            filteredRolls: filteredRolls,
+            count: count,
+            activeCamera: activeCamera,
+            isRolls: isRolls,
+            showFilter: showFilter,
+            topSafe: topSafe,
+          )
+        : _buildLiquidDesktopIslands(
+            context,
+            bp: bp,
+            provider: provider,
+            rolls: rolls,
+            filteredRolls: filteredRolls,
+            count: count,
+            activeCamera: activeCamera,
+            isRolls: isRolls,
+            showFilter: showFilter,
+            topSafe: topSafe,
+          );
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(child: content),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: Container(
+              key: const ValueKey('vault_top_fade'),
+              height: topSafe + (compact ? 168 : 132),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    tokens.bgCanvas.withValues(alpha: 0.92),
+                    tokens.bgCanvas.withValues(alpha: 0.65),
+                    tokens.bgCanvas.withValues(alpha: 0.0),
+                  ],
+                  stops: const [0.0, 0.55, 1.0],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: islands,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLiquidMobileIslands(
+    BuildContext context, {
+    required VaultBreakpoint bp,
+    required VaultProvider provider,
+    required List<FilmRoll> rolls,
+    required List<FilmRoll> filteredRolls,
+    required int count,
+    required UserCamera? activeCamera,
+    required bool isRolls,
+    required bool showFilter,
+    required double topSafe,
+  }) {
+    final tokens = FilmVaultTokens.of(context);
+    final isRollsTab = _selectedTab == 0;
+    final title = isRollsTab ? '胶卷档案' : '相机机身';
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        bp.pagePadding,
+        topSafe + 10,
+        bp.pagePadding,
+        0,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 44,
+            child: Row(
+              children: [
+                ApertureLogo(
+                  size: 24,
+                  backgroundColor: tokens.accentBg,
+                  strokeColor: tokens.textOnAccent,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          key: const ValueKey('vault_topbar_title'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: FilmVaultType.pageTitle(
+                            desktop: false,
+                            color: tokens.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '$count',
+                        key: const ValueKey('vault_topbar_count'),
+                        style: FilmVaultType.mono(
+                          fontSize: 13,
+                          color: tokens.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _LiquidPrimaryButton(
+                  key: const ValueKey('vault_mobile_create_button'),
+                  icon: isRollsTab ? Icons.add : Icons.add_a_photo_outlined,
+                  tooltip: isRollsTab ? '打开新卷' : '添加相机',
+                  iconOnly: true,
+                  onPressed: _openCreate,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          _buildSearchField(context, bp: bp),
+          if (showFilter) ...[
+            const SizedBox(height: 8),
+            _buildFilterBar(
+              context,
+              provider,
+              bp: bp,
+              totalCount: rolls.length,
+              shootingCount: rolls
+                  .where((r) => r.status == RollStatus.shooting)
+                  .length,
+              developedCount: rolls
+                  .where((r) => r.status == RollStatus.developed)
+                  .length,
+              filteredCount: filteredRolls.length,
+              activeCamera: activeCamera,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiquidDesktopIslands(
+    BuildContext context, {
+    required VaultBreakpoint bp,
+    required VaultProvider provider,
+    required List<FilmRoll> rolls,
+    required List<FilmRoll> filteredRolls,
+    required int count,
+    required UserCamera? activeCamera,
+    required bool isRolls,
+    required bool showFilter,
+    required double topSafe,
+  }) {
+    final tokens = FilmVaultTokens.of(context);
+    final isRollsTab = _selectedTab == 0;
+    final title = isRollsTab ? '胶卷档案' : '相机机身';
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        bp.pagePadding,
+        topSafe + 12,
+        bp.pagePadding,
+        0,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 38,
+            child: Row(
+              children: [
+                Text(
+                  title,
+                  key: const ValueKey('vault_topbar_title'),
+                  maxLines: 1,
+                  style: FilmVaultType.pageTitle(
+                    desktop: true,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '$count',
+                  key: const ValueKey('vault_topbar_count'),
+                  style: FilmVaultType.mono(
+                    fontSize: 13,
+                    color: tokens.textTertiary,
+                  ),
+                ),
+                if (isRollsTab && activeCamera != null) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: _buildCameraFilterPill(
+                      context,
+                      tokens,
+                      activeCamera,
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 320),
+                          child: _buildSearchField(context, bp: bp),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      _LiquidPrimaryButton(
+                        key: const ValueKey('vault_primary_button'),
+                        icon: isRollsTab
+                            ? Icons.add
+                            : Icons.add_a_photo_outlined,
+                        label: isRollsTab ? '新建胶卷' : '添加相机',
+                        tooltip: isRollsTab ? '新建胶卷' : '添加相机',
+                        onPressed: _openCreate,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (showFilter) const SizedBox(height: 10),
+          if (showFilter)
+            _buildFilterBar(
+              context,
+              provider,
+              bp: bp,
+              totalCount: rolls.length,
+              shootingCount: rolls
+                  .where((r) => r.status == RollStatus.shooting)
+                  .length,
+              developedCount: rolls
+                  .where((r) => r.status == RollStatus.developed)
+                  .length,
+              filteredCount: filteredRolls.length,
+              activeCamera: activeCamera,
+            ),
+        ],
       ),
     );
   }
@@ -441,14 +789,39 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// 320px 搜索胶囊：桌面 / 平板常显，支持 Cmd+K / Ctrl+K 聚焦；移动端为全宽圆角搜索框
+  ///
+  /// 文字与光标垂直居中根治方案（macOS PingFang SC 实测）：
+  /// - 彻底移除 `InputDecoration`（设 `decoration: null`），绕开 `InputDecorator` 包裹：
+  ///   此前即便 `isDense: true, isCollapsed: true`，macOS 下 `InputDecorator` 仍会给内部
+  ///   `RenderEditable` 叠加隐藏的 `+4px` 垂直偏移与 `+4px` 水平内缩，导致蓝色光标与输入文字
+  ///   整体低于自绘提示文字；
+  /// - 改为 `Stack` 覆盖层自绘提示 + 裸 `TextField(decoration: null)`，两者同处 `Row` 垂直中心、
+  ///   共享同源行盒（[FilmVaultType.searchInput] + [FilmVaultType.searchStrut]）；
+  /// - 显式指定跨平台对齐的 `cursorHeight`（Apple 端因 `RenderEditable._computeCaretPrototype`
+  ///   会自动 `+2px`，传 13/14 使全五端实绘高度统一为桌面 15px / 移动 16px）。
   Widget _buildSearchField(BuildContext context, {required VaultBreakpoint bp}) {
     final tokens = FilmVaultTokens.of(context);
+    final liquid = tokens.isLiquidGlass;
     final compact = bp.isMobile;
     final isRolls = _selectedTab == 0;
     final hint = isRolls
         ? '搜索型号、相机、地点、冲洗店或备注...'
         : '搜索相机型号、品牌或画幅...';
-    final height = compact ? 40.0 : 36.0;
+    final height = liquid ? (compact ? 44.0 : 38.0) : (compact ? 40.0 : 36.0);
+    final isApple = defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    final cursorHeight = compact
+        ? (isApple ? 14.0 : 16.0)
+        : (isApple ? 13.0 : 15.0);
+    final textStyle = FilmVaultType.searchInput(
+      compact: compact,
+      color: tokens.textPrimary,
+    );
+    final hintStyle = FilmVaultType.searchInput(
+      compact: compact,
+      color: tokens.textTertiary,
+    );
+    final strutStyle = FilmVaultType.searchStrut(compact: compact);
 
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: _searchController,
@@ -458,67 +831,56 @@ class _HomeScreenState extends State<HomeScreen> {
           listenable: _searchFocusNode,
           builder: (context, _) {
             final focused = _searchFocusNode.hasFocus;
-            final radius = BorderRadius.circular(
-              compact ? FilmVaultRadii.rSm : FilmVaultRadii.rFull,
-            );
-            return AnimatedContainer(
-              key: const ValueKey('vault_search_box'),
-              duration: const Duration(milliseconds: 140),
-              curve: Curves.easeOutCubic,
-              height: height,
-              decoration: BoxDecoration(
-                color: tokens.bgSurface,
-                borderRadius: radius,
-                border: Border.all(
-                  color: focused ? tokens.accentText : tokens.borderSubtle,
-                  width: 1,
-                ),
-                boxShadow: focused
-                    ? [
-                        BoxShadow(
-                          color: tokens.accentSoft,
-                          spreadRadius: 3,
-                          blurRadius: 0,
-                        ),
-                      ]
-                    : const [],
-              ),
+            final row = GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: _searchFocusNode.requestFocus,
               child: Row(
                 children: [
                   SizedBox(width: compact ? 12 : 11),
                   Icon(Icons.search, size: 16, color: tokens.textTertiary),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: TextField(
-                      key: const ValueKey('vault_search_field'),
-                      controller: _searchController,
-                      focusNode: _searchFocusNode,
-                      autofocus: compact,
-                      textAlignVertical: TextAlignVertical.center,
-                      style: FilmVaultType.body(
-                        desktop: !compact,
-                        color: tokens.textPrimary,
-                      ),
-                      cursorColor: tokens.accentBg,
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        hintText: hint,
-                        hintStyle: FilmVaultType.body(
-                          desktop: !compact,
-                          color: tokens.textTertiary,
+                    child: Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        // 提示覆盖层：与 TextField 共用 Row 垂直中心，零 InputDecorator 基线耦合
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: AnimatedOpacity(
+                              key: const ValueKey('vault_search_hint'),
+                              opacity: hasText ? 0.0 : 1.0,
+                              duration: const Duration(milliseconds: 120),
+                              curve: Curves.easeOut,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  hint,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: hintStyle,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                        hintMaxLines: 1,
-                        filled: false,
-                        isDense: true,
-                        isCollapsed: true,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        errorBorder: InputBorder.none,
-                        focusedErrorBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
-                      ),
+                        TextField(
+                          key: const ValueKey('vault_search_field'),
+                          controller: _searchController,
+                          focusNode: _searchFocusNode,
+                          autofocus: compact && !liquid,
+                          maxLines: 1,
+                          textAlignVertical: TextAlignVertical.center,
+                          style: textStyle,
+                          strutStyle: strutStyle,
+                          cursorColor: tokens.accentBg,
+                          cursorWidth: 1.6,
+                          cursorHeight: cursorHeight,
+                          cursorRadius: const Radius.circular(1.0),
+                          textInputAction: TextInputAction.search,
+                          decoration: null,
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -545,21 +907,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     )
                   else if (!compact)
                     Container(
+                      key: const ValueKey('vault_search_kbd'),
                       margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
+                      height: 20,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: tokens.bgSurfaceSubtle,
-                        borderRadius:
-                            BorderRadius.circular(FilmVaultRadii.rXs),
+                        borderRadius: BorderRadius.circular(FilmVaultRadii.rXs),
                       ),
                       child: Text(
                         _searchKbdLabel,
-                        key: const ValueKey('vault_search_kbd'),
+                        maxLines: 1,
                         style: FilmVaultType.mono(
                           fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.0,
                           color: tokens.textTertiary,
                           letterSpacing: 0,
                         ),
@@ -568,6 +931,71 @@ class _HomeScreenState extends State<HomeScreen> {
                   SizedBox(width: hasText || compact ? 10 : 0),
                 ],
               ),
+            );
+
+            if (liquid) {
+              final radius = BorderRadius.circular(tokens.glass.radiusPill);
+              return AnimatedContainer(
+                key: const ValueKey('vault_search_box'),
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOutCubic,
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  boxShadow: focused
+                      ? [
+                          BoxShadow(
+                            color: tokens.accentSoft,
+                            blurRadius: 10,
+                          ),
+                        ]
+                      : const [],
+                ),
+                child: CustomPaint(
+                  foregroundPainter: focused
+                      ? SpecularRimPainter(
+                          borderRadius: radius,
+                          rimColors: [tokens.accentBg, tokens.accentBg],
+                          rimStops: const [0.0, 1.0],
+                          rimWidth: 1.5,
+                        )
+                      : null,
+                  child: GlassSurface(
+                    key: const ValueKey('vault_search_island'),
+                    tier: GlassTier.pill,
+                    borderRadius: radius,
+                    padding: EdgeInsets.zero,
+                    child: SizedBox(height: height, child: row),
+                  ),
+                ),
+              );
+            }
+
+            final radius = BorderRadius.circular(
+              compact ? FilmVaultRadii.rSm : FilmVaultRadii.rFull,
+            );
+            return AnimatedContainer(
+              key: const ValueKey('vault_search_box'),
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOutCubic,
+              height: height,
+              decoration: BoxDecoration(
+                color: tokens.bgSurface,
+                borderRadius: radius,
+                border: Border.all(
+                  color: focused ? tokens.accentText : tokens.borderSubtle,
+                  width: 1,
+                ),
+                boxShadow: focused
+                    ? [
+                        BoxShadow(
+                          color: tokens.accentSoft,
+                          spreadRadius: 3,
+                          blurRadius: 0,
+                        ),
+                      ]
+                    : const [],
+              ),
+              child: row,
             );
           },
         );
@@ -676,7 +1104,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // 工具控制条：4 态筛选胶囊 + 视图分段切换（画册分组｜时间轴）+ 4 档排序
+  // 工具控制条：3 态筛选胶囊（全部/拍摄中/已冲洗）+ 视图分段切换（画册分组｜时间轴）+ 4 档排序
   // ---------------------------------------------------------------------------
 
   Color _statusColor(FilmVaultTokens tokens, RollStatus status) {
@@ -685,8 +1113,6 @@ class _HomeScreenState extends State<HomeScreen> {
         return tokens.statusShooting;
       case RollStatus.developed:
         return tokens.statusDeveloped;
-      case RollStatus.archived:
-        return tokens.statusArchived;
     }
   }
 
@@ -710,7 +1136,6 @@ class _HomeScreenState extends State<HomeScreen> {
     required int totalCount,
     required int shootingCount,
     required int developedCount,
-    required int archivedCount,
     required int filteredCount,
     required UserCamera? activeCamera,
   }) {
@@ -720,18 +1145,52 @@ class _HomeScreenState extends State<HomeScreen> {
       (status: null, label: '全部', count: totalCount),
       (status: RollStatus.shooting, label: '拍摄中', count: shootingCount),
       (status: RollStatus.developed, label: '已冲洗', count: developedCount),
-      (status: RollStatus.archived, label: '已归档', count: archivedCount),
     ];
 
+    if (tokens.isLiquidGlass) {
+      return _buildLiquidFilterBar(
+        context,
+        provider,
+        tokens,
+        bp: bp,
+        segments: segments,
+        compact: compact,
+        filteredCount: filteredCount,
+        activeCamera: activeCamera,
+      );
+    }
+
+    final pillRadius = BorderRadius.circular(FilmVaultRadii.rFull);
+    final selectedIndex =
+        segments.indexWhere((s) => s.status == _statusFilter);
     final pills = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: Row(
-        key: const ValueKey('roll_status_segmented_control'),
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < segments.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            _buildFilterPill(
+      child: SizedBox(
+        height: compact ? FilmVaultSpacing.minTouch : 30.0,
+        child: Center(
+          widthFactor: 1,
+          child: SlidingSegmentedControl(
+            key: const ValueKey('roll_status_segmented_control'),
+            sliderKey: const ValueKey('roll_status_slider'),
+            itemCount: segments.length,
+            selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
+            gap: 8,
+            // Optical 保持原独立胶囊视觉：未选中 bgSurface + borderSubtle 1px，
+            // 选中滑块为 accentSoft + accentText 1px（静态观感与旧版一致，仅切换改为平移）。
+            itemBackgrounds: <BoxDecoration>[
+              for (var i = 0; i < segments.length; i++)
+                BoxDecoration(
+                  color: tokens.bgSurface,
+                  borderRadius: pillRadius,
+                  border: Border.all(color: tokens.borderSubtle, width: 1),
+                ),
+            ],
+            sliderDecoration: BoxDecoration(
+              color: tokens.accentSoft,
+              borderRadius: pillRadius,
+              border: Border.all(color: tokens.accentText, width: 1),
+            ),
+            itemBuilder: (context, i) => _buildFilterPill(
               context,
               tokens,
               label: segments[i].label,
@@ -741,8 +1200,8 @@ class _HomeScreenState extends State<HomeScreen> {
               compact: compact,
               onTap: () => setState(() => _statusFilter = segments[i].status),
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
 
@@ -817,6 +1276,240 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// 液态玻璃筛选条：整条 T2 玻璃胶囊轨道（r999 / 内距 4px）+ 内层 T0 高亮选中胶囊
+  /// （选中态零二次模糊），轨道可横向滚动；视图切换与排序保持轻量控件不额外占用模糊预算。
+  Widget _buildLiquidFilterBar(
+    BuildContext context,
+    VaultProvider provider,
+    FilmVaultTokens tokens, {
+    required VaultBreakpoint bp,
+    required List<({RollStatus? status, String label, int count})> segments,
+    required bool compact,
+    required int filteredCount,
+    required UserCamera? activeCamera,
+  }) {
+    final track = _buildLiquidFilterTrack(
+      context,
+      tokens,
+      segments: segments,
+      compact: compact,
+    );
+    final viewSwitch = _buildViewModeSwitch(context, tokens, compact: compact);
+    final sort = _buildSortMenuButton(
+      context,
+      provider,
+      tokens,
+      compact: compact,
+      shortLabel: !bp.isSidebar,
+    );
+    final countText = Text(
+      '共 $filteredCount 卷胶卷',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: FilmVaultType.mono(
+        fontSize: 12,
+        color: tokens.textTertiary,
+        letterSpacing: 0.1,
+      ),
+    );
+
+    // 浮岛容器已统一施加 bp.pagePadding 水平内距，此处仅补底部留白
+    if (bp.isSidebar) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          children: [
+            Flexible(child: track),
+            const SizedBox(width: 12),
+            viewSwitch,
+            const SizedBox(width: 8),
+            sort,
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: compact ? 6 : 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          track,
+          SizedBox(height: compact ? 4 : 8),
+          Row(
+            children: [
+              Expanded(
+                child: (compact && activeCamera != null)
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: _buildCameraFilterPill(
+                          context,
+                          tokens,
+                          activeCamera,
+                        ),
+                      )
+                    : countText,
+              ),
+              const SizedBox(width: 8),
+              viewSwitch,
+              const SizedBox(width: 8),
+              sort,
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiquidFilterTrack(
+    BuildContext context,
+    FilmVaultTokens tokens, {
+    required List<({RollStatus? status, String label, int count})> segments,
+    required bool compact,
+  }) {
+    final radius = BorderRadius.circular(tokens.glass.radiusPill);
+    final selectedIndex =
+        segments.indexWhere((s) => s.status == _statusFilter);
+    return GlassSurface(
+      key: const ValueKey('vault_filter_track'),
+      tier: GlassTier.pill,
+      borderRadius: radius,
+      padding: const EdgeInsets.all(4),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SlidingSegmentedControl(
+          key: const ValueKey('roll_status_segmented_control'),
+          sliderKey: const ValueKey('roll_status_slider'),
+          itemCount: segments.length,
+          selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
+          gap: 2,
+          sliderDecoration: _liquidSegmentSliderDecoration(tokens, radius),
+          itemBuilder: (context, i) => _buildLiquidFilterPill(
+            context,
+            tokens,
+            label: segments[i].label,
+            status: segments[i].status,
+            count: segments[i].count,
+            selected: _statusFilter == segments[i].status,
+            compact: compact,
+            onTap: () => setState(() => _statusFilter = segments[i].status),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 液态玻璃分段滑块：T0 亮白 / 半透玻璃胶囊（对齐 HTML --pill-active-bg：
+  /// 浅色 #EBFFFFFF + 轻接触影，深色 #24FFFFFF + 顶部微光渐变），
+  /// 纯绘制零 BackdropFilter，不占用模糊预算。
+  BoxDecoration _liquidSegmentSliderDecoration(
+    FilmVaultTokens tokens,
+    BorderRadius borderRadius,
+  ) {
+    final activeBg = tokens.isDark
+        ? const Color(0x24FFFFFF)
+        : const Color(0xEBFFFFFF);
+    final activeShadow = tokens.isDark
+        ? const [
+            BoxShadow(
+              color: Color(0x59000000),
+              offset: Offset(0, 2),
+              blurRadius: 10,
+            ),
+          ]
+        : const [
+            BoxShadow(
+              color: Color(0x140F172A),
+              offset: Offset(0, 2),
+              blurRadius: 8,
+            ),
+          ];
+    return BoxDecoration(
+      color: activeBg,
+      borderRadius: borderRadius,
+      boxShadow: activeShadow,
+      gradient: tokens.isDark
+          ? const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x24FFFFFF), Color(0x00FFFFFF)],
+              stops: [0.0, 0.55],
+            )
+          : null,
+    );
+  }
+
+  Widget _buildLiquidFilterPill(
+    BuildContext context,
+    FilmVaultTokens tokens, {
+    required String label,
+    required RollStatus? status,
+    required int count,
+    required bool selected,
+    required bool compact,
+    required VoidCallback onTap,
+  }) {
+    final fg = selected ? tokens.accentText : tokens.textSecondary;
+    final dotColor = status == null ? null : _statusColor(tokens, status);
+    final radius = BorderRadius.circular(tokens.glass.radiusPill);
+    // 高亮胶囊由外层 SlidingSegmentedControl 的独立滑块绘制（选中态零二次模糊），
+    // 选项自身仅保留透明点击层与文字。
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        key: ValueKey('roll_filter_pill_${status?.name ?? 'all'}'),
+        color: Colors.transparent,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          hoverColor: tokens.bgSurfaceSubtle,
+          child: Container(
+            height: compact ? 36 : 30,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (dotColor != null) ...[
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: dotColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.2,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: fg,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '$count',
+                  style: FilmVaultType.mono(
+                    fontSize: 11,
+                    color: fg,
+                    letterSpacing: 0,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildFilterPill(
     BuildContext context,
     FilmVaultTokens tokens, {
@@ -829,17 +1522,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     final fg = selected ? tokens.accentText : tokens.textSecondary;
     final dotColor = status == null ? null : _statusColor(tokens, status);
-    final pill = Semantics(
+    // 胶囊底衬由外层 SlidingSegmentedControl 的 itemBackgrounds（未选中）与
+    // 滑块（选中）分层绘制，本组件只保留透明点击层与文字内容。
+    return Semantics(
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? tokens.accentSoft : tokens.bgSurface,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: selected ? tokens.accentText : tokens.borderSubtle,
-            width: 1,
-          ),
-        ),
+        color: Colors.transparent,
+        shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -868,8 +1558,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.2,
-                    fontWeight:
-                        selected ? FontWeight.w600 : FontWeight.w500,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     color: fg,
                   ),
                 ),
@@ -888,10 +1577,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
-    // 移动端保证 >= 44dp 触控热区
-    return compact
-        ? SizedBox(height: FilmVaultSpacing.minTouch, child: Center(child: pill))
-        : pill;
   }
 
   /// 视图分段切换：「画册分组」｜「时间轴」（默认「画册分组」）
@@ -900,21 +1585,34 @@ class _HomeScreenState extends State<HomeScreen> {
     FilmVaultTokens tokens, {
     required bool compact,
   }) {
+    final radius = BorderRadius.circular(FilmVaultRadii.rXs);
+    const modes = RollViewMode.values;
+    final selectedIndex = modes.indexOf(_viewMode);
     return Container(
       key: const ValueKey('roll_view_mode_switch'),
       padding: const EdgeInsets.all(3),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: tokens.bgSurfaceSubtle,
         borderRadius: BorderRadius.circular(FilmVaultRadii.rSm),
         border: Border.all(color: tokens.borderSubtle, width: 1),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildViewModeButton(tokens, mode: RollViewMode.grouped, compact: compact),
-          const SizedBox(width: 2),
-          _buildViewModeButton(tokens, mode: RollViewMode.timeline, compact: compact),
-        ],
+      child: SlidingSegmentedControl(
+        sliderKey: const ValueKey('roll_view_slider'),
+        itemCount: modes.length,
+        selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
+        gap: 2,
+        sliderDecoration: tokens.isLiquidGlass
+            ? _liquidSegmentSliderDecoration(tokens, radius)
+            : BoxDecoration(
+                color: tokens.bgSurfaceElevated,
+                borderRadius: radius,
+              ),
+        itemBuilder: (context, i) => _buildViewModeButton(
+          tokens,
+          mode: modes[i],
+          compact: compact,
+        ),
       ),
     );
   }
@@ -931,7 +1629,7 @@ class _HomeScreenState extends State<HomeScreen> {
       button: true,
       child: Material(
         key: ValueKey('roll_view_mode_${mode.name}'),
-        color: selected ? tokens.bgSurfaceElevated : Colors.transparent,
+        color: Colors.transparent,
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -1090,13 +1788,15 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool compact,
     required bool expanded,
     required double hPad,
+    double liquidTopInset = 0,
+    double liquidBottomInset = 0,
   }) {
     if (rolls.isEmpty) {
       return _buildEmptyRollsState(context, desktop: !compact);
     }
 
     final textScaler = MediaQuery.textScalerOf(context);
-    final gap = compact ? 6.0 : 12.0;
+    final gap = compact ? 8.0 : 12.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1115,6 +1815,8 @@ class _HomeScreenState extends State<HomeScreen> {
           return CustomScrollView(
             key: ValueKey('rolls_view_${_viewMode.name}'),
             slivers: [
+              if (liquidTopInset > 0)
+                SliverToBoxAdapter(child: SizedBox(height: liquidTopInset)),
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: _buildNoMatchState(
@@ -1134,7 +1836,10 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         }
 
-        final slivers = <Widget>[];
+        final slivers = <Widget>[
+          if (liquidTopInset > 0)
+            SliverToBoxAdapter(child: SizedBox(height: liquidTopInset)),
+        ];
         if (_viewMode == RollViewMode.timeline) {
           // 时间轴：无分组标题，单网格严格按当前排序平铺；0 张胶卷渲染为等高排印封面卡
           slivers.add(
@@ -1243,7 +1948,9 @@ class _HomeScreenState extends State<HomeScreen> {
           slivers: [
             ...slivers,
             SliverToBoxAdapter(
-              child: SizedBox(height: compact ? 24 : 32),
+              child: SizedBox(
+                height: (compact ? 24 : 32) + liquidBottomInset,
+              ),
             ),
           ],
         );
@@ -1284,6 +1991,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
       final baseStyle = DefaultTextStyle.of(context).style;
+      final isLiquid = FilmVaultTokens.of(context).isLiquidGlass;
       if (albumSizedRolls.isEmpty) {
         gridExtent = FilmCard.gridMainAxisExtent(
           variant: FilmCardVariant.cassette,
@@ -1292,6 +2000,7 @@ class _HomeScreenState extends State<HomeScreen> {
           rolls: cassetteRolls,
           desktop: desktop,
           baseStyle: baseStyle,
+          isLiquid: isLiquid,
         );
       } else {
         gridExtent = FilmCard.gridMainAxisExtent(
@@ -1301,6 +2010,7 @@ class _HomeScreenState extends State<HomeScreen> {
           rolls: albumSizedRolls,
           desktop: desktop,
           baseStyle: baseStyle,
+          isLiquid: isLiquid,
         );
       }
     }
@@ -1478,6 +2188,8 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool compact,
     required bool expanded,
     required double hPad,
+    double liquidTopInset = 0,
+    double liquidBottomInset = 0,
   }) {
     if (cameras.isEmpty) {
       return _buildEmptyCamerasState(context, desktop: !compact);
@@ -1538,6 +2250,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
         return CustomScrollView(
           slivers: [
+            if (liquidTopInset > 0)
+              SliverToBoxAdapter(child: SizedBox(height: liquidTopInset)),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 hPad,
@@ -1572,7 +2286,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             SliverToBoxAdapter(
               child: SizedBox(
-                height: compact ? FilmVaultSpacing.x20 : FilmVaultSpacing.x24,
+                height: (compact
+                        ? FilmVaultSpacing.x20
+                        : FilmVaultSpacing.x24) +
+                    liquidBottomInset,
               ),
             ),
           ],
@@ -1680,8 +2397,111 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// 液态玻璃空态：居中 maxWidth 360 的 T0 轻量玻璃卡（零模糊，圆角 24）+
+  /// 56×56 圆形主题色徽章 + 实色胶囊主按钮
+  Widget _buildLiquidEmptyState(
+    BuildContext context, {
+    required bool desktop,
+    required IconData icon,
+    required String title,
+    required String message,
+    required IconData actionIcon,
+    required String actionLabel,
+    required VoidCallback onAction,
+  }) {
+    final tokens = FilmVaultTokens.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Container(
+            key: const ValueKey('vault_empty_card'),
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+            decoration: tokens.cardDecoration(radius: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  key: const ValueKey('vault_empty_badge'),
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color.alphaBlend(
+                          const Color(0x40FFFFFF),
+                          tokens.accentBg,
+                        ),
+                        tokens.accentBg,
+                      ],
+                    ),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.35),
+                      width: 1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: tokens.accentBg.withValues(alpha: 0.30),
+                        offset: const Offset(0, 8),
+                        blurRadius: 18,
+                        spreadRadius: -4,
+                      ),
+                    ],
+                  ),
+                  child: Icon(icon, size: 26, color: tokens.textOnAccent),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: FilmVaultType.pageTitle(
+                    desktop: desktop,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: FilmVaultType.body(
+                    desktop: desktop,
+                    color: tokens.textSecondary,
+                  ).copyWith(height: 1.5),
+                ),
+                const SizedBox(height: 20),
+                _LiquidPrimaryButton(
+                  icon: actionIcon,
+                  label: actionLabel,
+                  tooltip: actionLabel,
+                  onPressed: onAction,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildEmptyRollsState(BuildContext context, {required bool desktop}) {
     final tokens = FilmVaultTokens.of(context);
+    if (tokens.isLiquidGlass) {
+      return _buildLiquidEmptyState(
+        context,
+        desktop: desktop,
+        icon: Icons.camera_roll_outlined,
+        title: '还没有开启任何胶卷',
+        message: '点击“打开新卷”，归档你的第一卷胶片',
+        actionIcon: Icons.add,
+        actionLabel: '打开新卷',
+        onAction: () => NewRollSheet.show(context),
+      );
+    }
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
@@ -1729,6 +2549,18 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool desktop,
   }) {
     final tokens = FilmVaultTokens.of(context);
+    if (tokens.isLiquidGlass) {
+      return _buildLiquidEmptyState(
+        context,
+        desktop: desktop,
+        icon: Icons.photo_camera_outlined,
+        title: '还没有添加任何相机',
+        message: '添加你的相机，即可按相机归类查看底片，并在开启新卷时一键点选快捷标签',
+        actionIcon: Icons.add_a_photo_outlined,
+        actionLabel: '添加相机',
+        onAction: () => AddCameraDialog.show(context),
+      );
+    }
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
@@ -2258,9 +3090,7 @@ class _RollPickerRowState extends State<_RollPickerRow> {
     final dotColor = tokens.emulsionColor(roll.filmStock);
     final dateStr = DateFormat('yyyy-MM-dd').format(roll.startDate);
     final height = widget.compact ? 48.0 : 38.0;
-    final hoverTint = tokens.isDark
-        ? Colors.white.withValues(alpha: 0.04)
-        : Colors.black.withValues(alpha: 0.03);
+    final hoverTint = tokens.bgSurfaceHover;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -2358,6 +3188,138 @@ class _MobileCreateButton extends StatelessWidget {
                 child: Icon(Icons.add, size: 20, color: tokens.textOnAccent),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 液态玻璃主操作按钮：全圆角实色 accentBg 胶囊 + 顶沿白色柔光（0→45%，白 22%→0）
+/// + 1px 内镜面环（白 35%）+ 按压 0.96 缩放回弹；[iconOnly] 用于移动端 44dp 圆形主按钮。
+/// 纯实色 + 渐变，不含任何 BackdropFilter。
+class _LiquidPrimaryButton extends StatefulWidget {
+  final IconData icon;
+  final String? label;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final bool iconOnly;
+
+  const _LiquidPrimaryButton({
+    super.key,
+    required this.icon,
+    this.label,
+    required this.tooltip,
+    required this.onPressed,
+    this.iconOnly = false,
+  });
+
+  @override
+  State<_LiquidPrimaryButton> createState() => _LiquidPrimaryButtonState();
+}
+
+class _LiquidPrimaryButtonState extends State<_LiquidPrimaryButton> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = FilmVaultTokens.of(context);
+    final radius = BorderRadius.circular(tokens.glass.radiusPill);
+    final sheenColor = Colors.white.withValues(alpha: 0.22);
+    final ringColor = Colors.white.withValues(alpha: 0.35);
+    final content = widget.iconOnly
+        ? SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Icon(widget.icon, size: 20, color: tokens.textOnAccent),
+            ),
+          )
+        : SizedBox(
+            height: 38,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(widget.icon, size: 16, color: tokens.textOnAccent),
+                  const SizedBox(width: 6),
+                  Text(
+                    widget.label ?? '',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.2,
+                      fontWeight: FontWeight.w500,
+                      color: tokens.textOnAccent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+
+    final button = AnimatedScale(
+      scale: _pressed ? 0.96 : 1.0,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeOutCubic,
+      child: Container(
+        decoration: BoxDecoration(
+          color: tokens.accentBg,
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(
+              color: tokens.accentBg.withValues(alpha: 0.45),
+              offset: const Offset(0, 6),
+              blurRadius: 18,
+              spreadRadius: -6,
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: CustomPaint(
+            foregroundPainter: SpecularRimPainter(
+              borderRadius: radius,
+              rimColors: [ringColor, ringColor],
+              rimStops: const [0.0, 1.0],
+              rimWidth: 1.0,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [sheenColor, sheenColor.withValues(alpha: 0.0)],
+                  stops: const [0.0, 0.45],
+                ),
+              ),
+              child: content,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      label: widget.label ?? widget.tooltip,
+      child: Tooltip(
+        message: widget.tooltip,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => _setPressed(true),
+            onTapUp: (_) => _setPressed(false),
+            onTapCancel: () => _setPressed(false),
+            onTap: widget.onPressed,
+            child: button,
           ),
         ),
       ),

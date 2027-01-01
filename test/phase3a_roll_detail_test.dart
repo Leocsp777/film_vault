@@ -347,16 +347,17 @@ void main() {
       expect(deleteText.style!.color, light.danger);
     });
 
-    testWidgets('3 态分段条即点即切并实时持久化（四态解耦语义色）', (tester) async {
+    testWidgets('两态分段条即点即切并实时持久化（两态解耦语义色，无「已归档」）', (tester) async {
       final provider = await pumpRollDetail(tester, size: const Size(1440, 900));
       expect(tester.takeException(), isNull);
 
-      // 初始：已冲洗选中
+      // 初始：已冲洗选中；分段条仅「拍摄中 / 已冲洗」两态
       expect(materialColor(tester, 'roll_status_option_developed_inspector'), light.statusDevelopedBg);
       expect(optionTextColor(tester, 'roll_status_option_developed_inspector'), light.statusDeveloped);
       expect(materialColor(tester, 'roll_status_option_shooting_inspector'), Colors.transparent);
       expect(optionTextColor(tester, 'roll_status_option_shooting_inspector'), light.textSecondary);
-      expect(materialColor(tester, 'roll_status_option_archived_inspector'), Colors.transparent);
+      expect(byKey('roll_status_option_archived_inspector'), findsNothing);
+      expect(inKey('roll_status_segment_inspector', find.text('已归档')), findsNothing);
       expect(textOf(tester, 'roll_detail_subtitle'), '已冲洗 · 3 张底片');
       expect(boxColor(tester, 'roll_detail_status_dot'), light.statusDeveloped);
 
@@ -367,22 +368,21 @@ void main() {
       expect(materialColor(tester, 'roll_status_option_shooting_inspector'), light.statusShootingBg);
       expect(optionTextColor(tester, 'roll_status_option_shooting_inspector'), light.statusShooting);
       expect(materialColor(tester, 'roll_status_option_developed_inspector'), Colors.transparent);
-      expect(materialColor(tester, 'roll_status_option_archived_inspector'), Colors.transparent);
       expect(textOf(tester, 'roll_detail_subtitle'), '拍摄中 · 3 张底片');
       expect(boxColor(tester, 'roll_detail_status_dot'), light.statusShooting);
       expect(find.textContaining('状态已切换为「拍摄中」'), findsOneWidget);
       expect((await reloadRoll(tester, 'r1'))!.status, RollStatus.shooting);
 
-      // 点「已归档」
-      await tester.tap(byKey('roll_status_option_archived_inspector'));
+      // 两态互切：点回「已冲洗」
+      await tester.tap(byKey('roll_status_option_developed_inspector'));
       await settleRealAsync(tester);
-      expect(provider.rolls.first.status, RollStatus.archived);
-      expect(materialColor(tester, 'roll_status_option_archived_inspector'), light.statusArchivedBg);
-      expect(optionTextColor(tester, 'roll_status_option_archived_inspector'), light.statusArchived);
+      expect(provider.rolls.first.status, RollStatus.developed);
+      expect(materialColor(tester, 'roll_status_option_developed_inspector'), light.statusDevelopedBg);
+      expect(optionTextColor(tester, 'roll_status_option_developed_inspector'), light.statusDeveloped);
       expect(materialColor(tester, 'roll_status_option_shooting_inspector'), Colors.transparent);
-      expect(textOf(tester, 'roll_detail_subtitle'), '已归档 · 3 张底片');
-      expect(boxColor(tester, 'roll_detail_status_dot'), light.statusArchived);
-      expect((await reloadRoll(tester, 'r1'))!.status, RollStatus.archived);
+      expect(textOf(tester, 'roll_detail_subtitle'), '已冲洗 · 3 张底片');
+      expect(boxColor(tester, 'roll_detail_status_dot'), light.statusDeveloped);
+      expect((await reloadRoll(tester, 'r1'))!.status, RollStatus.developed);
     });
 
     testWidgets('工具栏：返回 / 标题 + 状态点 + 张数副信息 / 原比例｜方形 / 钴蓝导入底片 / 检视栏折叠展开', (tester) async {
@@ -641,13 +641,14 @@ void main() {
       expect(inKey('roll_field_group_process', find.text('拍摄与冲洗')), findsOneWidget);
       expect(inKey('roll_field_group_notes', find.text('备注与记录')), findsOneWidget);
 
-      // Sheet 内状态分段条触控高度 ≥ 44dp
+      // Sheet 内状态分段条触控高度 ≥ 44dp（仅两态，无「已归档」）
       expect(tester.getSize(byKey('roll_status_option_developed_sheet')).height, greaterThanOrEqualTo(44));
-      await tester.tap(byKey('roll_status_option_archived_sheet'));
+      expect(byKey('roll_status_option_archived_sheet'), findsNothing);
+      await tester.tap(byKey('roll_status_option_shooting_sheet'));
       await settleRealAsync(tester);
-      expect(provider.rolls.first.status, RollStatus.archived);
-      expect(materialColor(tester, 'roll_status_option_archived_sheet'), light.statusArchivedBg);
-      expect((await reloadRoll(tester, 'r1'))!.status, RollStatus.archived);
+      expect(provider.rolls.first.status, RollStatus.shooting);
+      expect(materialColor(tester, 'roll_status_option_shooting_sheet'), light.statusShootingBg);
+      expect((await reloadRoll(tester, 'r1'))!.status, RollStatus.shooting);
 
       // 滚动到 Sheet 底部操作区：编辑 / 删除
       await tester.ensureVisible(byKey('roll_archive_delete_button'));
@@ -674,7 +675,7 @@ void main() {
       await tester.tap(byKey('danger_dialog_cancel'));
       await tester.pumpAndSettle();
       expect(provider.rolls.length, 1);
-      expect(textIn(tester, 'roll_summary_status'), '已归档');
+      expect(textIn(tester, 'roll_summary_status'), '拍摄中');
     });
   });
 
@@ -737,7 +738,7 @@ void main() {
         expect(inKey('roll_photo_info_$id', labelFinder), findsOneWidget);
         final label = tester.widget<Text>(labelFinder);
         expect(label.data, '#0${id.substring(1)}');
-        expect(label.style!.fontFamily, 'monospace');
+        expect(label.style!.fontFamily, FilmVaultType.monoFamily);
         expect(label.style!.fontFeatures, contains(const FontFeature.tabularFigures()));
       }
       // 同一行等高对齐
@@ -1515,7 +1516,7 @@ void main() {
           reason: '1440 $id',
         );
       }
-      await tester.tap(byKey('roll_status_option_archived_inspector'));
+      await tester.tap(byKey('roll_status_option_shooting_inspector'));
       await settleRealAsync(tester);
       expect(tester.takeException(), isNull);
 

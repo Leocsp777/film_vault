@@ -1,4 +1,5 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter, TileMode;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import '../models/film_roll.dart';
 import '../providers/vault_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/film_image.dart';
+import '../widgets/glass/glass_surface.dart';
 
 /// 灯箱画布视觉配色（依据 4 档画布背景自适应前景，确保「纸白 #F3F2EE」高对比可读）
 class _LightboxChrome {
@@ -24,6 +26,16 @@ class _LightboxChrome {
   final Color chipBg;
   final bool isLight;
 
+  /// Liquid Glass：HUD 配色仅随画布亮度自适应（完全独立于全局浅/深主题）
+  final bool isLiquid;
+  final Color activeThumbBorder;
+  final List<Color> rimColors;
+  final List<double> rimStops;
+  final Color outlineColor;
+  final double outlineWidth;
+  final List<BoxShadow> hudShadow;
+  final List<BoxShadow> panelShadow;
+
   const _LightboxChrome({
     required this.canvas,
     required this.hudBg,
@@ -34,9 +46,114 @@ class _LightboxChrome {
     required this.fgTertiary,
     required this.chipBg,
     required this.isLight,
+    this.isLiquid = false,
+    this.activeThumbBorder = const Color(0xFFFFFFFF),
+    this.rimColors = const [
+      Color(0x00FFFFFF),
+      Color(0x00FFFFFF),
+      Color(0x00FFFFFF),
+    ],
+    this.rimStops = const [0.0, 0.46, 1.0],
+    this.outlineColor = const Color(0x00000000),
+    this.outlineWidth = 0,
+    this.hudShadow = const [],
+    this.panelShadow = const [],
   });
 
-  factory _LightboxChrome.fromBackdrop(Color backdrop) {
+  /// Liquid Glass 灯箱 HUD 真值：
+  /// - 深色画布群（暗墨/18% 灰/纯黑）：rgba(28,31,38,.58) 胶囊 + rgba(22,25,32,.72) 面板；
+  /// - 纸白画布（#F3F2EE）：rgba(255,255,255,.68) 胶囊 + rgba(250,250,248,.80) 面板 + 0.5px 暗廓。
+  factory _LightboxChrome.liquid(Color backdrop) {
+    if (backdrop == FilmVaultTokens.lightboxPaperWhite) {
+      return const _LightboxChrome(
+        canvas: FilmVaultTokens.lightboxPaperWhite,
+        hudBg: Color(0xADFFFFFF),
+        panelBg: Color(0xCCFAFAF8),
+        border: Color(0x1A0F172A),
+        fgPrimary: Color(0xFF14161A),
+        fgSecondary: Color(0x9E14161A),
+        fgTertiary: Color(0x6B14161A),
+        chipBg: Color(0x0F0F172A),
+        isLight: true,
+        isLiquid: true,
+        activeThumbBorder: Color(0xFF14161A),
+        rimColors: [
+          Color(0xF2FFFFFF),
+          Color(0x40FFFFFF),
+          Color(0x99FFFFFF),
+        ],
+        rimStops: [0.0, 0.46, 1.0],
+        outlineColor: Color(0x1A0F172A),
+        outlineWidth: 0.5,
+        hudShadow: [
+          BoxShadow(
+            color: Color(0x240F172A),
+            offset: Offset(0, 12),
+            blurRadius: 30,
+            spreadRadius: -8,
+          ),
+          BoxShadow(
+            color: Color(0x0F0F172A),
+            offset: Offset(0, 2),
+            blurRadius: 6,
+          ),
+        ],
+        panelShadow: [
+          BoxShadow(
+            color: Color(0x240F172A),
+            offset: Offset(0, 16),
+            blurRadius: 40,
+            spreadRadius: -10,
+          ),
+          BoxShadow(
+            color: Color(0x0F0F172A),
+            offset: Offset(0, 4),
+            blurRadius: 10,
+          ),
+        ],
+      );
+    }
+    return _LightboxChrome(
+      canvas: backdrop,
+      hudBg: const Color(0x941C1F26),
+      panelBg: const Color(0xB8161920),
+      border: const Color(0x24FFFFFF),
+      fgPrimary: const Color(0xFFF4F7FC),
+      fgSecondary: const Color(0xADF4F7FC),
+      fgTertiary: const Color(0x73F4F7FC),
+      chipBg: const Color(0x1FFFFFFF),
+      isLight: false,
+      isLiquid: true,
+      activeThumbBorder: const Color(0xFFFFFFFF),
+      rimColors: const [
+        Color(0x52FFFFFF),
+        Color(0x14FFFFFF),
+        Color(0x24FFFFFF),
+      ],
+      rimStops: const [0.0, 0.46, 1.0],
+      outlineColor: const Color(0x00000000),
+      outlineWidth: 0,
+      hudShadow: const [
+        BoxShadow(
+          color: Color(0x8C000000),
+          offset: Offset(0, 12),
+          blurRadius: 32,
+          spreadRadius: -8,
+        ),
+      ],
+      panelShadow: const [
+        BoxShadow(
+          color: Color(0x99000000),
+          offset: Offset(0, 16),
+          blurRadius: 40,
+          spreadRadius: -10,
+        ),
+      ],
+    );
+  }
+
+  factory _LightboxChrome.fromBackdrop(Color backdrop, {bool liquid = false}) {
+    if (liquid) return _LightboxChrome.liquid(backdrop);
     final isLight = backdrop == FilmVaultTokens.lightboxPaperWhite ||
         ThemeData.estimateBrightnessForColor(backdrop) == Brightness.light;
     if (isLight) {
@@ -95,6 +212,14 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
   static const double _stripHeight = 64.0;
   static const double _stripItemWidth = 56.0;
   static const double _stripItemGap = 6.0;
+
+  /// Liquid Glass 缩略条：外圆角 20 / 内距 6 / 缩略图高 52（圆角 14 同心，4:3 比例）
+  static const double _liquidStripRadius = 20.0;
+  static const double _liquidStripPadding = 6.0;
+  static const double _liquidStripThumbHeight = 52.0;
+  static const double _liquidStripThumbRadius = 14.0;
+  static const double _liquidStripItemWidth =
+      _liquidStripThumbHeight * 4 / 3;
 
   late PageController _pageController;
   final ScrollController _stripScrollController = ScrollController();
@@ -204,9 +329,12 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
 
   void _scrollStripToCurrent({bool animate = true}) {
     if (!_stripScrollController.hasClients) return;
+    final liquid = mounted && FilmVaultTokens.of(context).isLiquidGlass;
+    final itemWidth = liquid ? _liquidStripItemWidth : _stripItemWidth;
+    final leading = liquid ? 0.0 : 12.0;
     final viewport = _stripScrollController.position.viewportDimension;
     final itemCenter =
-        12.0 + _currentIndex * (_stripItemWidth + _stripItemGap) + _stripItemWidth / 2;
+        leading + _currentIndex * (itemWidth + _stripItemGap) + itemWidth / 2;
     final target = (itemCenter - viewport / 2)
         .clamp(0.0, _stripScrollController.position.maxScrollExtent);
     if (animate) {
@@ -356,16 +484,21 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
         final safeIndex = _currentIndex.clamp(0, photos.length - 1);
         final currentPhoto = photos[safeIndex];
         final backdrop = FilmVaultTokens.lightboxBackdrops[_backdropIndex].color;
-        final chrome = _LightboxChrome.fromBackdrop(backdrop);
+        final liquid = FilmVaultTokens.of(context).isLiquidGlass;
+        final chrome = _LightboxChrome.fromBackdrop(backdrop, liquid: liquid);
         final isCompact =
             MediaQuery.sizeOf(context).width < _desktopBreakpoint;
         final bottomPadding = MediaQuery.paddingOf(context).bottom;
-        final accent = chrome.isLight
-            ? FilmVaultTokens.light.accentBg
-            : FilmVaultTokens.dark.accentBg;
-        final accentText = chrome.isLight
-            ? FilmVaultTokens.light.accentText
-            : FilmVaultTokens.dark.accentText;
+        final accent = chrome.isLiquid
+            ? chrome.activeThumbBorder
+            : (chrome.isLight
+                ? FilmVaultTokens.light.accentBg
+                : FilmVaultTokens.dark.accentBg);
+        final accentText = chrome.isLiquid
+            ? chrome.fgPrimary
+            : (chrome.isLight
+                ? FilmVaultTokens.light.accentText
+                : FilmVaultTokens.dark.accentText);
 
         final viewerContent = Stack(
           children: [
@@ -478,7 +611,9 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
             Positioned(
               top: 0,
               left: 0,
-              right: !isCompact && _showInfoPanel ? _infoPanelWidth : 0,
+              right: !chrome.isLiquid && !isCompact && _showInfoPanel
+                  ? _infoPanelWidth
+                  : 0,
               child: AnimatedOpacity(
                 key: const ValueKey('lightbox_hud_opacity'),
                 opacity: _showHud ? 1.0 : 0.0,
@@ -504,7 +639,9 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
             Positioned(
               bottom: 0,
               left: 0,
-              right: !isCompact && _showInfoPanel ? _infoPanelWidth : 0,
+              right: !isCompact && _showInfoPanel
+                  ? _infoPanelWidth + (chrome.isLiquid ? 14 : 0)
+                  : 0,
               child: AnimatedOpacity(
                 key: const ValueKey('lightbox_strip_opacity'),
                 opacity: _showHud ? 1.0 : 0.0,
@@ -525,9 +662,9 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
             // 桌面端右侧 280px 毛玻璃元信息面板
             if (!isCompact && _showInfoPanel)
               Positioned(
-                top: 0,
-                bottom: 0,
-                right: 0,
+                top: chrome.isLiquid ? 66 : 0,
+                bottom: chrome.isLiquid ? 16 : 0,
+                right: chrome.isLiquid ? 14 : 0,
                 width: _infoPanelWidth,
                 child: _buildDesktopInfoPanel(
                   chrome: chrome,
@@ -538,8 +675,17 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
           ],
         );
 
+        // HUD 明暗严格跟随画布亮度；风格保留全局选择，避免把 Liquid Glass 子树
+        // 误降级为 Optical 主题（玻璃原语依赖 ThemeExtension 的 style 判定）。
+        final hudTheme = AppTheme.themeFor(
+          FilmVaultTokens.of(context).isLiquidGlass
+              ? ThemeStyle.liquidGlass
+              : ThemeStyle.opticalGallery,
+          chrome.isLight ? Brightness.light : Brightness.dark,
+        );
+
         return Theme(
-          data: chrome.isLight ? AppTheme.lightTheme : AppTheme.darkTheme,
+          data: hudTheme,
           child: Focus(
             focusNode: _focusNode,
             autofocus: true,
@@ -606,6 +752,19 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
     required Color accent,
     required Color accentText,
   }) {
+    if (chrome.isLiquid) {
+      return _buildLiquidTopHud(
+        context,
+        chrome: chrome,
+        roll: roll,
+        photo: photo,
+        index: index,
+        total: total,
+        isCompact: isCompact,
+        accent: accent,
+        accentText: accentText,
+      );
+    }
     final frameStr = '#${photo.frameNumber.toString().padLeft(2, '0')}';
     final isCover = roll.coverPhotoPath == photo.filePath;
     final zoomPct = '${(_currentScale * 100).round()}%';
@@ -765,15 +924,224 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
     );
   }
 
+  /// Liquid Glass 顶栏：距顶 SafeArea.top + 14、左右 16 的双悬浮液态胶囊岛（高 44, r999, σ=18）
+  Widget _buildLiquidTopHud(
+    BuildContext context, {
+    required _LightboxChrome chrome,
+    required FilmRoll roll,
+    required FilmPhoto photo,
+    required int index,
+    required int total,
+    required bool isCompact,
+    required Color accent,
+    required Color accentText,
+  }) {
+    final frameStr = '#${photo.frameNumber.toString().padLeft(2, '0')}';
+    final isCover = roll.coverPhotoPath == photo.filePath;
+    final zoomPct = '${(_currentScale * 100).round()}%';
+    final isZoomed = _currentScale > 1.02;
+    final topPad = MediaQuery.paddingOf(context).top;
+    final iconExtent = isCompact ? 36.0 : 32.0;
+
+    Widget capsule({
+      required Key key,
+      required EdgeInsetsGeometry padding,
+      required Widget child,
+    }) {
+      const radius = BorderRadius.all(Radius.circular(999));
+      return _withLiquidOutline(
+        chrome: chrome,
+        borderRadius: radius,
+        child: GlassSurface(
+          key: key,
+          tier: GlassTier.pill,
+          borderRadius: radius,
+          padding: padding,
+          overrideFill: chrome.hudBg,
+          overrideBorderColor: chrome.border,
+          overrideBlurSigma: 18,
+          overrideRimColors: chrome.rimColors,
+          overrideRimStops: chrome.rimStops,
+          overrideShadows: chrome.hudShadow,
+          child: SizedBox(height: 44, child: child),
+        ),
+      );
+    }
+
+    final leftCapsule = capsule(
+      key: const ValueKey('lightbox_hud_left_capsule'),
+      padding: const EdgeInsets.only(left: 4, right: 12),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _HudIconButton(
+            key: const ValueKey('lightbox_back_button'),
+            tooltip: '返回 (Esc)',
+            icon: Icons.arrow_back_rounded,
+            color: chrome.fgPrimary,
+            extent: iconExtent,
+            onTap: () => Navigator.of(context).maybePop(),
+          ),
+          const SizedBox(width: 2),
+          Flexible(
+            child: Text(
+              '$frameStr · ${roll.filmStock}',
+              key: const ValueKey('lightbox_title'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: FilmVaultType.mono(
+                fontSize: isCompact ? 12.5 : 13,
+                fontWeight: FontWeight.w600,
+                color: chrome.fgPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '${index + 1} / $total',
+            key: const ValueKey('lightbox_counter'),
+            style: FilmVaultType.microMono(color: chrome.fgSecondary),
+          ),
+        ],
+      ),
+    );
+
+    final rightCapsule = capsule(
+      key: const ValueKey('lightbox_hud_right_capsule'),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: isCompact
+            ? [
+                _HudIconButton(
+                  key: const ValueKey('lightbox_info_toggle'),
+                  tooltip: '查看元信息',
+                  icon: Icons.info_outline_rounded,
+                  color: chrome.fgPrimary,
+                  extent: iconExtent,
+                  onTap: () => _showMobileInfoSheet(context, roll, photo),
+                ),
+                _HudIconButton(
+                  key: const ValueKey('lightbox_more_button'),
+                  tooltip: '更多操作',
+                  icon: Icons.more_horiz_rounded,
+                  color: chrome.fgPrimary,
+                  extent: iconExtent,
+                  onTap: () => _showMobileActionsSheet(
+                    context,
+                    chrome: chrome,
+                    roll: roll,
+                    photo: photo,
+                    accent: accent,
+                    accentText: accentText,
+                  ),
+                ),
+              ]
+            : [
+                _buildBackdropSwatches(chrome, accent),
+                const SizedBox(width: 4),
+                _HudIconButton(
+                  key: const ValueKey('lightbox_cover_button'),
+                  tooltip: isCover ? '当前封面' : '设为封面',
+                  icon: isCover
+                      ? Icons.star_rounded
+                      : Icons.star_border_rounded,
+                  color: chrome.fgPrimary,
+                  extent: iconExtent,
+                  onTap: () => _setAsCover(roll, photo),
+                ),
+                _HudIconButton(
+                  key: const ValueKey('lightbox_rotate_left'),
+                  tooltip: '左旋 90° ([)',
+                  icon: Icons.rotate_left_rounded,
+                  color: chrome.fgPrimary,
+                  extent: iconExtent,
+                  onTap: () => _rotatePhoto(roll, photo, -1),
+                ),
+                _HudIconButton(
+                  key: const ValueKey('lightbox_rotate_right'),
+                  tooltip: '右旋 90° (])',
+                  icon: Icons.rotate_right_rounded,
+                  color: chrome.fgPrimary,
+                  extent: iconExtent,
+                  onTap: () => _rotatePhoto(roll, photo, 1),
+                ),
+                Tooltip(
+                  message: isZoomed ? '点击复位缩放 (100%)' : '当前缩放倍率',
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: FilmVaultRadii.fullAll,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const ValueKey('lightbox_zoom_reset'),
+                      onTap: isZoomed ? () => _resetZoom(photo) : null,
+                      borderRadius: FilmVaultRadii.fullAll,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        child: Text(
+                          zoomPct,
+                          key: const ValueKey('lightbox_zoom_label'),
+                          style: FilmVaultType.microMono(
+                            color: isZoomed
+                                ? chrome.fgPrimary
+                                : chrome.fgSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                _HudIconButton(
+                  key: const ValueKey('lightbox_info_toggle'),
+                  tooltip: _showInfoPanel ? '收起元信息' : '查看元信息',
+                  icon: _showInfoPanel
+                      ? Icons.info_rounded
+                      : Icons.info_outline_rounded,
+                  color: chrome.fgPrimary,
+                  extent: iconExtent,
+                  onTap: () => setState(() => _showInfoPanel = !_showInfoPanel),
+                ),
+              ],
+      ),
+    );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, topPad + 14, 16, 0),
+      child: Row(
+        key: const ValueKey('lightbox_top_hud'),
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: leftCapsule,
+            ),
+          ),
+          const SizedBox(width: 8),
+          rightCapsule,
+        ],
+      ),
+    );
+  }
+
   Widget _buildBackdropSwatches(_LightboxChrome chrome, Color accent) {
     return Container(
       key: const ValueKey('lightbox_backdrop_swatches'),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-      decoration: BoxDecoration(
-        color: chrome.chipBg,
-        borderRadius: FilmVaultRadii.fullAll,
-        border: Border.all(color: chrome.border, width: 1),
-      ),
+      decoration: chrome.isLiquid
+          ? BoxDecoration(
+              border: Border(
+                right: BorderSide(color: chrome.border, width: 1),
+              ),
+            )
+          : BoxDecoration(
+              color: chrome.chipBg,
+              borderRadius: FilmVaultRadii.fullAll,
+              border: Border.all(color: chrome.border, width: 1),
+            ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -801,6 +1169,14 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
     required Color accent,
     required double bottomPadding,
   }) {
+    if (chrome.isLiquid) {
+      return _buildLiquidThumbnailStrip(
+        chrome: chrome,
+        photos: photos,
+        activeIndex: activeIndex,
+        bottomPadding: bottomPadding,
+      );
+    }
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
@@ -848,6 +1224,101 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                 ),
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Liquid Glass 底部 64px 缩略条：距底 SafeArea.bottom + 14、左右 >=16 的居中悬浮玻璃 Dock
+  /// （外圆角 20、内距 6、缩略图高 52 圆角 14 严格同心，σ=18）。
+  Widget _buildLiquidThumbnailStrip({
+    required _LightboxChrome chrome,
+    required List<FilmPhoto> photos,
+    required int activeIndex,
+    required double bottomPadding,
+  }) {
+    final maxWidth = math.min(
+      720.0,
+      math.max(0.0, MediaQuery.sizeOf(context).width - 32),
+    );
+    return Padding(
+      padding: EdgeInsets.only(left: 16, right: 16, bottom: bottomPadding + 14),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: _withLiquidOutline(
+            chrome: chrome,
+            borderRadius: BorderRadius.circular(_liquidStripRadius),
+            child: GlassSurface(
+              key: const ValueKey('lightbox_thumbnail_strip'),
+              tier: GlassTier.pill,
+              borderRadius: BorderRadius.circular(_liquidStripRadius),
+              padding: const EdgeInsets.all(_liquidStripPadding),
+              overrideFill: chrome.hudBg,
+              overrideBorderColor: chrome.border,
+              overrideBlurSigma: 18,
+              overrideRimColors: chrome.rimColors,
+              overrideRimStops: chrome.rimStops,
+              overrideShadows: chrome.hudShadow,
+              child: SizedBox(
+                height: _liquidStripThumbHeight,
+                child: SingleChildScrollView(
+                  controller: _stripScrollController,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (var index = 0; index < photos.length; index++) ...[
+                        if (index > 0) const SizedBox(width: _stripItemGap),
+                        _buildLiquidThumb(
+                          chrome: chrome,
+                          photos: photos,
+                          item: photos[index],
+                          index: index,
+                          isActive: index == activeIndex,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiquidThumb({
+    required _LightboxChrome chrome,
+    required List<FilmPhoto> photos,
+    required FilmPhoto item,
+    required int index,
+    required bool isActive,
+  }) {
+    return GestureDetector(
+      key: ValueKey('lightbox_thumb_$index'),
+      onTap: () => _goToIndex(index, photos, jump: true),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        width: _liquidStripItemWidth,
+        height: _liquidStripThumbHeight,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(_liquidStripThumbRadius),
+          border: Border.all(
+            color: isActive ? chrome.activeThumbBorder : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Opacity(
+          opacity: isActive ? 1.0 : 0.68,
+          child: FilmImage(
+            key: ValueKey('lightbox_thumb_img_${item.id}'),
+            path: item.filePath,
+            fit: BoxFit.cover,
+            cacheWidth: 160,
+            quarterTurns: item.rotation,
           ),
         ),
       ),
@@ -977,11 +1448,67 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
     );
   }
 
+  /// 纸白画布专属：在液态玻璃表面外叠 0.5px 冷暗轮廓 rgba(15,23,42,0.10)，
+  /// 深色画布群 outlineWidth=0 时直接透传，零额外绘制。
+  Widget _withLiquidOutline({
+    required _LightboxChrome chrome,
+    required BorderRadius borderRadius,
+    Key? key,
+    required Widget child,
+  }) {
+    if (chrome.outlineWidth <= 0 || chrome.outlineColor.a <= 0) return child;
+    return CustomPaint(
+      key: key,
+      foregroundPainter: SpecularRimPainter(
+        borderRadius: borderRadius,
+        rimColors: const [Color(0x00000000), Color(0x00000000)],
+        rimStops: const [0.0, 1.0],
+        rimWidth: 0,
+        outlineColor: chrome.outlineColor,
+        outlineWidth: chrome.outlineWidth,
+      ),
+      child: child,
+    );
+  }
+
   Widget _buildDesktopInfoPanel({
     required _LightboxChrome chrome,
     required FilmRoll roll,
     required FilmPhoto photo,
   }) {
+    if (chrome.isLiquid) {
+      final radius = BorderRadius.circular(22);
+      return _withLiquidOutline(
+        chrome: chrome,
+        borderRadius: radius,
+        key: const ValueKey('lightbox_info_outline'),
+        child: GlassSurface(
+          key: const ValueKey('lightbox_info_panel'),
+          tier: GlassTier.chrome,
+          borderRadius: radius,
+          overrideBlurSigma: 22,
+          overrideFill: chrome.panelBg,
+          overrideBorderColor: chrome.border,
+          overrideRimColors: chrome.rimColors,
+          overrideRimStops: chrome.rimStops,
+          overrideShadows: chrome.panelShadow,
+          child: ClipRRect(
+            borderRadius: radius,
+            child: SafeArea(
+              left: false,
+              top: false,
+              child: _buildInfoContent(
+                chrome: chrome,
+                roll: roll,
+                photo: photo,
+                keyPrefix: 'lightbox_meta',
+                onClose: () => setState(() => _showInfoPanel = false),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
@@ -1013,13 +1540,75 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
     FilmPhoto photo,
   ) {
     final backdrop = FilmVaultTokens.lightboxBackdrops[_backdropIndex].color;
-    final chrome = _LightboxChrome.fromBackdrop(backdrop);
+    final liquid = FilmVaultTokens.of(context).isLiquidGlass;
+    final chrome = _LightboxChrome.fromBackdrop(backdrop, liquid: liquid);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       elevation: 0,
       isScrollControlled: true,
       builder: (sheetCtx) {
+        if (liquid) {
+          const radius = BorderRadius.vertical(top: Radius.circular(26));
+          return RepaintBoundary(
+            child: ClipRRect(
+              borderRadius: radius,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: 22,
+                  sigmaY: 22,
+                  tileMode: TileMode.clamp,
+                ),
+                child: Container(
+                  key: const ValueKey('lightbox_info_sheet'),
+                  height: MediaQuery.sizeOf(sheetCtx).height * 0.52,
+                  decoration: BoxDecoration(
+                    color: chrome.panelBg,
+                    borderRadius: radius,
+                  ),
+                  child: CustomPaint(
+                    foregroundPainter: SpecularRimPainter(
+                      borderRadius: radius,
+                      rimColors: chrome.rimColors,
+                      rimStops: chrome.rimStops,
+                      rimWidth: 1.0,
+                      outlineColor: chrome.outlineColor,
+                      outlineWidth: chrome.outlineWidth,
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: Column(
+                        children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10, bottom: 4),
+                          child: Container(
+                            key: const ValueKey('lightbox_sheet_handle'),
+                            width: 36,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: chrome.fgTertiary.withValues(alpha: 0.45),
+                              borderRadius: FilmVaultRadii.fullAll,
+                            ),
+                          ),
+                        ),
+                          Expanded(
+                            child: _buildInfoContent(
+                              chrome: chrome,
+                              roll: roll,
+                              photo: photo,
+                              keyPrefix: 'lightbox_sheet_meta',
+                              onClose: () => Navigator.of(sheetCtx).pop(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
         return ClipRRect(
           borderRadius: const BorderRadius.vertical(
             top: Radius.circular(FilmVaultRadii.rLg),
@@ -1086,6 +1675,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
           builder: (sheetCtx, setSheetState) {
             final liveChrome = _LightboxChrome.fromBackdrop(
               FilmVaultTokens.lightboxBackdrops[_backdropIndex].color,
+              liquid: FilmVaultTokens.of(sheetCtx).isLiquidGlass,
             );
             return Container(
               key: const ValueKey('lightbox_actions_sheet'),

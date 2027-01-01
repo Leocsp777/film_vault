@@ -15,7 +15,21 @@ class ApertureLogo extends StatelessWidget {
   /// 显式指定反色模式；为 null 时跟随当前 Theme 亮度
   final bool? darkOverride;
 
-  const ApertureLogo({super.key, this.size = 32, this.darkOverride});
+  /// 可选自定义底色（如液态玻璃侧栏传入 `tokens.accentBg`）；
+  /// 为 null 时沿用默认 Light `#1A1C20` / Dark `#F2F4F8`。
+  final Color? backgroundColor;
+
+  /// 可选自定义描边色（如液态玻璃侧栏传入 `tokens.textOnAccent`）；
+  /// 为 null 时沿用默认 Light `#FFFFFF` / Dark `#121316`。
+  final Color? strokeColor;
+
+  const ApertureLogo({
+    super.key,
+    this.size = 32,
+    this.darkOverride,
+    this.backgroundColor,
+    this.strokeColor,
+  });
 
   static const Color lightBackground = Color(0xFF1A1C20);
   static const Color lightStroke = Color(0xFFFFFFFF);
@@ -31,7 +45,12 @@ class ApertureLogo extends StatelessWidget {
       height: size,
       child: CustomPaint(
         key: const ValueKey('aperture_logo_paint'),
-        painter: ApertureLogoPainter(isDark: isDark, size: size),
+        painter: ApertureLogoPainter(
+          isDark: isDark,
+          size: size,
+          customBackgroundColor: backgroundColor,
+          customStrokeColor: strokeColor,
+        ),
       ),
     );
   }
@@ -41,7 +60,16 @@ class ApertureLogoPainter extends CustomPainter {
   final bool isDark;
   final double size;
 
-  const ApertureLogoPainter({required this.isDark, required this.size});
+  /// 可选自定义配色；为 null 时按 [isDark] 取默认反色
+  final Color? customBackgroundColor;
+  final Color? customStrokeColor;
+
+  const ApertureLogoPainter({
+    required this.isDark,
+    required this.size,
+    this.customBackgroundColor,
+    this.customStrokeColor,
+  });
 
   /// 6 条叶片直线：以光圈圆心为原点、按半径 10 归一化后的 (起点, 终点) 偏移量。
   ///
@@ -58,10 +86,12 @@ class ApertureLogoPainter extends CustomPainter {
   ];
 
   Color get backgroundColor =>
-      isDark ? ApertureLogo.darkBackground : ApertureLogo.lightBackground;
+      customBackgroundColor ??
+      (isDark ? ApertureLogo.darkBackground : ApertureLogo.lightBackground);
 
   Color get strokeColor =>
-      isDark ? ApertureLogo.darkStroke : ApertureLogo.lightStroke;
+      customStrokeColor ??
+      (isDark ? ApertureLogo.darkStroke : ApertureLogo.lightStroke);
 
   @override
   void paint(Canvas canvas, Size canvasSize) {
@@ -101,6 +131,9 @@ class ApertureLogoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant ApertureLogoPainter oldDelegate) {
-    return oldDelegate.isDark != isDark || oldDelegate.size != size;
+    return oldDelegate.isDark != isDark ||
+        oldDelegate.size != size ||
+        oldDelegate.customBackgroundColor != customBackgroundColor ||
+        oldDelegate.customStrokeColor != customStrokeColor;
   }
 }

@@ -5,6 +5,7 @@ import '../models/user_camera.dart';
 import '../providers/vault_provider.dart';
 import '../theme/film_vault_tokens.dart';
 import 'film_image.dart';
+import 'glass/glass_surface.dart';
 
 /// 画幅机身铭牌图标：按画幅归类（120 中画幅 / 4×5 大画幅 / 135 默认）
 IconData cameraFormatIcon(String? format) {
@@ -96,23 +97,35 @@ class _CameraCardState extends State<CameraCard> {
     return sorted.take(4).toList();
   }
 
-  BoxDecoration _cardDecoration(FilmVaultTokens tokens) {
-    final base = tokens.cardDecoration(
-      hovered: _hovered,
-      radius: FilmVaultRadii.rMd,
-    );
-    if (!widget.selected) return base;
-    return base.copyWith(
-      border: Border.all(color: tokens.accentBg, width: 2),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final tokens = FilmVaultTokens.of(context);
     final width = MediaQuery.sizeOf(context).width;
     final isDesktop = width >= FilmVaultBreakpoints.desktopMin;
     final thumbs = _thumbs();
+    final liquid = tokens.isLiquidGlass;
+    final cardRadius = BorderRadius.circular(
+      liquid ? tokens.glass.radiusCard : FilmVaultRadii.rMd,
+    );
+    final surface = Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: cardRadius,
+        onTap: widget.onTap,
+        onSecondaryTapDown: isDesktop
+            ? (details) => _showContextMenu(details.globalPosition)
+            : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildNameplate(tokens, isDesktop: isDesktop),
+            _buildStatsStrip(tokens, isDesktop: isDesktop),
+            _buildFilmstrip(tokens, thumbs, isDesktop: isDesktop),
+          ],
+        ),
+      ),
+    );
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -122,31 +135,17 @@ class _CameraCardState extends State<CameraCard> {
       onExit: (_) {
         if (_hovered) setState(() => _hovered = false);
       },
-      child: AnimatedContainer(
-        key: ValueKey('camera_card_${widget.camera.id}'),
-        duration: _hoverDuration,
-        curve: _hoverCurve,
-        transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
-        clipBehavior: Clip.antiAlias,
-        decoration: _cardDecoration(tokens),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: widget.onTap,
-            onSecondaryTapDown: isDesktop
-                ? (details) => _showContextMenu(details.globalPosition)
-                : null,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildNameplate(tokens, isDesktop: isDesktop),
-                _buildStatsStrip(tokens, isDesktop: isDesktop),
-                _buildFilmstrip(tokens, thumbs, isDesktop: isDesktop),
-              ],
-            ),
-          ),
-        ),
+      child: CardGlassShell(
+        containerKey: ValueKey('camera_card_${widget.camera.id}'),
+        fillKey: ValueKey('camera_card_fill_${widget.camera.id}'),
+        sheenKey: ValueKey('camera_card_sheen_${widget.camera.id}'),
+        rimKey: ValueKey('camera_card_rim_${widget.camera.id}'),
+        borderRadius: cardRadius,
+        duration: liquid ? const Duration(milliseconds: 160) : _hoverDuration,
+        curve: liquid ? Curves.easeOutCubic : _hoverCurve,
+        hovered: _hovered,
+        selected: widget.selected,
+        child: surface,
       ),
     );
   }
@@ -540,19 +539,9 @@ class _CameraCardState extends State<CameraCard> {
           action();
         }
 
-        return Container(
-          decoration: BoxDecoration(
-            color: tokens.bgSurfaceElevated,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(FilmVaultRadii.rLg),
-            ),
-            border: Border(
-              top: BorderSide(color: tokens.borderDefault, width: 1),
-            ),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Column(
+        final sheetBody = SafeArea(
+          top: false,
+          child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -613,7 +602,28 @@ class _CameraCardState extends State<CameraCard> {
                 const SizedBox(height: 10),
               ],
             ),
+        );
+        if (tokens.isLiquidGlass) {
+          return GlassSurface(
+            key: const ValueKey('camera_card_action_sheet'),
+            tier: GlassTier.modal,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(tokens.glass.radiusModal),
+            ),
+            child: sheetBody,
+          );
+        }
+        return Container(
+          decoration: BoxDecoration(
+            color: tokens.bgSurfaceElevated,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(FilmVaultRadii.rLg),
+            ),
+            border: Border(
+              top: BorderSide(color: tokens.borderDefault, width: 1),
+            ),
           ),
+          child: sheetBody,
         );
       },
     );

@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show ImageFilter, TileMode;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart'
@@ -15,6 +15,8 @@ import '../providers/vault_provider.dart';
 import '../services/photo_import_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/film_image.dart';
+import '../widgets/glass/ambient_canvas.dart';
+import '../widgets/glass/glass_surface.dart';
 import '../widgets/import_source_dialog.dart';
 import 'new_roll_sheet.dart';
 import 'photo_viewer_screen.dart';
@@ -43,6 +45,59 @@ class RollDropHintOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = FilmVaultTokens.of(context);
+    if (tokens.isLiquidGlass) {
+      // Liquid Glass：σ 6 → 14（TileMode.clamp）+ 中心 r24 无模糊提示卡 + 1.5px accentBg 描边
+      const cardRadius = 24.0;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(cardRadius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: 14,
+            sigmaY: 14,
+            tileMode: TileMode.clamp,
+          ),
+          child: ColoredBox(
+            color: fillColor,
+            child: Center(
+              child: Container(
+                key: const ValueKey('roll_drop_hint_card'),
+                margin: const EdgeInsets.all(16),
+                constraints: const BoxConstraints(maxWidth: 320),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 20,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.isDark
+                      ? const Color(0xCC1C212C)
+                      : const Color(0xE6FFFFFF),
+                  borderRadius: BorderRadius.circular(cardRadius),
+                  border: Border.all(color: tokens.accentBg, width: 1.5),
+                  boxShadow: tokens.glass.cardShadow,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.file_download_outlined,
+                      size: 34,
+                      color: foregroundColor,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      hintText,
+                      textAlign: TextAlign.center,
+                      style: FilmVaultType.sectionTitle(color: foregroundColor),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
@@ -132,8 +187,6 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
         return tokens.statusShooting;
       case RollStatus.developed:
         return tokens.statusDeveloped;
-      case RollStatus.archived:
-        return tokens.statusArchived;
     }
   }
 
@@ -143,8 +196,6 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
         return tokens.statusShootingBg;
       case RollStatus.developed:
         return tokens.statusDevelopedBg;
-      case RollStatus.archived:
-        return tokens.statusArchivedBg;
     }
   }
 
@@ -177,6 +228,19 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
 
         final photos = List<FilmPhoto>.from(roll.photos)
           ..sort((a, b) => a.frameNumber.compareTo(b.frameNumber));
+
+        if (tokens.isLiquidGlass) {
+          return _buildLiquidPage(
+            context,
+            provider,
+            tokens,
+            roll,
+            photos,
+            isDesktop: isDesktop,
+            isCompact: isCompact,
+            hPad: hPad,
+          );
+        }
 
         final canvas = _buildCanvas(
           context,
@@ -242,6 +306,422 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
           ),
         );
       },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Liquid Glass 页面骨架：35% 衰减底衬 + 双悬浮工具胶囊 + 穿透滚动
+  // ---------------------------------------------------------------------------
+
+  Widget _buildLiquidPage(
+    BuildContext context,
+    VaultProvider provider,
+    FilmVaultTokens tokens,
+    FilmRoll roll,
+    List<FilmPhoto> photos, {
+    required bool isDesktop,
+    required bool isCompact,
+    required double hPad,
+  }) {
+    final topPad = MediaQuery.paddingOf(context).top;
+    const toolbarTop = 10.0;
+    const toolbarHeight = 44.0;
+    const toolbarGap = 12.0;
+    final topReserve = topPad + toolbarTop + toolbarHeight + toolbarGap;
+
+    final toolbar = Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: _buildLiquidToolbar(
+        context,
+        tokens,
+        roll,
+        isDesktop: isDesktop,
+        isCompact: isCompact,
+        topPad: topPad,
+      ),
+    );
+
+    final fade = Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        child: Container(
+          key: const ValueKey('roll_detail_top_fade'),
+          height: topReserve + 34,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                tokens.bgCanvas.withValues(alpha: 0.92),
+                tokens.bgCanvas.withValues(alpha: 0.65),
+                tokens.bgCanvas.withValues(alpha: 0.0),
+              ],
+              stops: const [0.0, 0.55, 1.0],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final Widget body;
+    if (isDesktop) {
+      final canvas = _buildCanvas(
+        context,
+        tokens,
+        roll,
+        photos,
+        isDesktop: true,
+        isCompact: isCompact,
+        hPad: hPad,
+        liquidTopInset: topReserve,
+      );
+      body = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: _wrapWithDropTarget(
+                    tokens,
+                    roll,
+                    child: canvas,
+                    isDesktop: true,
+                    hPad: hPad,
+                    topInset: topReserve,
+                  ),
+                ),
+                fade,
+                toolbar,
+              ],
+            ),
+          ),
+          if (_inspectorOpen)
+            _buildInspectorPanel(context, provider, tokens, roll),
+        ],
+      );
+    } else {
+      final header = _buildSummaryHeader(
+        context,
+        tokens,
+        roll,
+        isCompact: isCompact,
+      );
+      final canvas = _buildCanvas(
+        context,
+        tokens,
+        roll,
+        photos,
+        isDesktop: false,
+        isCompact: isCompact,
+        hPad: hPad,
+        liquidTopInset: topReserve,
+        liquidLeadingHeader: header,
+      );
+      body = Stack(
+        children: [
+          Positioned.fill(
+            child: _wrapWithDropTarget(
+              tokens,
+              roll,
+              child: canvas,
+              isDesktop: false,
+              hPad: hPad,
+              topInset: topReserve,
+            ),
+          ),
+          fade,
+          toolbar,
+        ],
+      );
+    }
+
+    return AmbientCanvas(
+      intensity: 0.35,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: body,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiquidToolbar(
+    BuildContext context,
+    FilmVaultTokens tokens,
+    FilmRoll roll, {
+    required bool isDesktop,
+    required bool isCompact,
+    required double topPad,
+  }) {
+    final statusColor = _statusColor(tokens, roll.status);
+    final hInset = isCompact ? 16.0 : 24.0;
+    final backExtent = isCompact ? 32.0 : 36.0;
+
+    final leftCapsule = GlassSurface(
+      key: const ValueKey('roll_detail_toolbar_left'),
+      tier: GlassTier.pill,
+      borderRadius: BorderRadius.circular(999),
+      padding: EdgeInsets.only(left: isCompact ? 2 : 4, right: isCompact ? 10 : 14),
+      overrideShadows: tokens.glass.capsuleShadow,
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ToolbarIconButton(
+              key: const ValueKey('roll_detail_back'),
+              tooltip: '返回',
+              icon: Icons.arrow_back_rounded,
+              extent: backExtent,
+              onTap: () => Navigator.of(context).maybePop(),
+            ),
+            const SizedBox(width: 2),
+            Container(
+              key: const ValueKey('roll_detail_status_dot'),
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: statusColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    roll.filmStock,
+                    key: const ValueKey('roll_detail_title'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: FilmVaultType.body(
+                      desktop: isDesktop,
+                      color: tokens.textPrimary,
+                    ).copyWith(
+                      fontSize: isDesktop ? 14 : 13,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${roll.status.label} · ${roll.photoCount} 张底片',
+                          key: const ValueKey('roll_detail_subtitle'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: FilmVaultType.caption(
+                            color: tokens.textSecondary,
+                          ).copyWith(height: 1.2),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final rightCapsule = GlassSurface(
+      key: const ValueKey('roll_detail_toolbar_right'),
+      tier: GlassTier.pill,
+      borderRadius: BorderRadius.circular(999),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      overrideShadows: tokens.glass.capsuleShadow,
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildLiquidGridModeSwitch(tokens, isCompact: isCompact),
+            const SizedBox(width: 4),
+            _buildLiquidImportButton(
+              context,
+              tokens,
+              roll,
+              isCompact: isCompact,
+            ),
+            if (isDesktop) ...[
+              const SizedBox(width: 2),
+              _ToolbarIconButton(
+                key: const ValueKey('roll_inspector_toggle'),
+                tooltip: _inspectorOpen ? '折叠档案检视栏' : '展开档案检视栏',
+                icon: _inspectorOpen
+                    ? Icons.view_sidebar_rounded
+                    : Icons.view_sidebar_outlined,
+                active: _inspectorOpen,
+                extent: 36,
+                onTap: () => setState(() => _inspectorOpen = !_inspectorOpen),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(hInset, topPad + 10, hInset, 0),
+      child: Row(
+        key: const ValueKey('roll_detail_toolbar'),
+        children: [
+          Flexible(child: leftCapsule),
+          const SizedBox(width: 8),
+          rightCapsule,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiquidGridModeSwitch(
+    FilmVaultTokens tokens, {
+    required bool isCompact,
+  }) {
+    final highlight =
+        tokens.isDark ? const Color(0x24FFFFFF) : const Color(0xEBFFFFFF);
+    return Container(
+      key: const ValueKey('roll_grid_mode_switch'),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: tokens.isDark ? const Color(0x14FFFFFF) : const Color(0x0F0F172A),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildLiquidGridModeButton(
+            tokens,
+            mode: RollPhotoGridMode.contain,
+            label: '原比例',
+            compact: isCompact,
+            highlight: highlight,
+          ),
+          const SizedBox(width: 2),
+          _buildLiquidGridModeButton(
+            tokens,
+            mode: RollPhotoGridMode.square,
+            label: '方形',
+            compact: isCompact,
+            highlight: highlight,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiquidGridModeButton(
+    FilmVaultTokens tokens, {
+    required RollPhotoGridMode mode,
+    required String label,
+    required bool compact,
+    required Color highlight,
+  }) {
+    final selected = _gridMode == mode;
+    final radius = BorderRadius.circular(999);
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        key: ValueKey('roll_grid_mode_${mode.name}'),
+        color: selected ? highlight : Colors.transparent,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => setState(() => _gridMode = mode),
+          borderRadius: radius,
+          hoverColor: tokens.bgSurfaceHover,
+          child: SizedBox(
+            height: 30,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.2,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: selected
+                        ? tokens.textPrimary
+                        : tokens.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiquidImportButton(
+    BuildContext context,
+    FilmVaultTokens tokens,
+    FilmRoll roll, {
+    required bool isCompact,
+  }) {
+    final radius = BorderRadius.circular(999);
+    return Material(
+      key: const ValueKey('roll_import_button'),
+      color: tokens.accentBg,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => ImportSourceDialog.show(context: context, roll: roll),
+        borderRadius: radius,
+        child: Container(
+          height: 32,
+          padding: EdgeInsets.only(
+            left: isCompact ? 8 : 10,
+            right: isCompact ? 9 : 12,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(color: const Color(0x59FFFFFF), width: 1),
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x38FFFFFF), Color(0x00FFFFFF)],
+              stops: [0.0, 0.48],
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add, size: 15, color: tokens.textOnAccent),
+              const SizedBox(width: 4),
+              Text(
+                '导入底片',
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: isCompact ? 12 : 12.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                  color: tokens.textOnAccent,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -583,15 +1063,32 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
       '${roll.photoCount}/${roll.format.defaultFrames} 张',
     ];
 
+    final liquid = tokens.isLiquidGlass;
+    final BoxDecoration headerDecoration = liquid
+        ? tokens.cardDecoration(radius: tokens.glass.radiusCard)
+        : BoxDecoration(
+            color: tokens.bgSurface,
+            border: Border(
+              bottom: BorderSide(color: tokens.borderSubtle, width: 1),
+            ),
+          );
+
     return Container(
       key: const ValueKey('roll_summary_header'),
-      decoration: BoxDecoration(
-        color: tokens.bgSurface,
-        border: Border(
-          bottom: BorderSide(color: tokens.borderSubtle, width: 1),
-        ),
-      ),
-      padding: EdgeInsets.fromLTRB(isCompact ? 16 : 20, 4, isCompact ? 6 : 10, 4),
+      decoration: headerDecoration,
+      padding: liquid
+          ? EdgeInsets.fromLTRB(
+              isCompact ? 12 : 16,
+              6,
+              isCompact ? 6 : 10,
+              6,
+            )
+          : EdgeInsets.fromLTRB(
+              isCompact ? 16 : 20,
+              4,
+              isCompact ? 6 : 10,
+              4,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -981,8 +1478,14 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
           ),
           Container(
             decoration: BoxDecoration(
-              color: tokens.bgSurfaceSubtle.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(FilmVaultRadii.rSm),
+              color: tokens.isLiquidGlass
+                  ? tokens.bgSurfaceSubtle
+                  : tokens.bgSurfaceSubtle.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(
+                tokens.isLiquidGlass
+                    ? tokens.glass.radiusControl
+                    : FilmVaultRadii.rSm,
+              ),
               border: Border.all(color: tokens.borderSubtle, width: 1),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
@@ -1151,6 +1654,82 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
     FilmVaultTokens tokens,
     FilmRoll roll,
   ) {
+    if (tokens.isLiquidGlass) {
+      return SizedBox(
+        key: const ValueKey('roll_inspector_panel'),
+        width: 312,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+          child: GlassSurface(
+            key: const ValueKey('roll_inspector_surface'),
+            tier: GlassTier.chrome,
+            borderRadius: BorderRadius.circular(tokens.glass.radiusShell),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(tokens.glass.radiusShell),
+              child: SingleChildScrollView(
+                key: const ValueKey('roll_inspector_scroll'),
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '档案检视',
+                            key: const ValueKey('roll_inspector_title'),
+                            style: FilmVaultType.sectionTitle(
+                              color: tokens.textPrimary,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${roll.photoCount}/${roll.format.defaultFrames}',
+                          style: FilmVaultType.mono(
+                            fontSize: 11.5,
+                            color: tokens.textTertiary,
+                            height: 16 / 11.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _buildStatusSegment(
+                      provider,
+                      tokens,
+                      roll,
+                      touch: false,
+                      keyPrefix: 'inspector',
+                    ),
+                    const SizedBox(height: 18),
+                    ..._buildFieldGroups(tokens, roll),
+                    const SizedBox(height: 4),
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: tokens.borderSubtle,
+                    ),
+                    const SizedBox(height: 16),
+                    _buildEditButton(
+                      tokens,
+                      key: const ValueKey('roll_inspector_edit_button'),
+                      onTap: () => NewRollSheet.show(context, roll: roll),
+                    ),
+                    const SizedBox(height: 8),
+                    _buildDeleteButton(
+                      tokens,
+                      key: const ValueKey('roll_inspector_delete_button'),
+                      onTap: () => _confirmDeleteRoll(roll),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Container(
       key: const ValueKey('roll_inspector_panel'),
       width: 312,
@@ -1230,6 +1809,8 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
     required bool isDesktop,
     required bool isCompact,
     required double hPad,
+    double liquidTopInset = 0,
+    Widget? liquidLeadingHeader,
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1251,8 +1832,21 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
         return CustomScrollView(
           key: const ValueKey('roll_photos_scroll'),
           slivers: [
+            if (liquidLeadingHeader != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(hPad, liquidTopInset, hPad, 0),
+                  child: liquidLeadingHeader,
+                ),
+              ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(hPad, isDesktop ? 16 : 12, hPad, 0),
+              padding: EdgeInsets.fromLTRB(
+                hPad,
+                (liquidLeadingHeader != null ? 12.0 : (isDesktop ? 16.0 : 12.0)) +
+                    liquidTopInset,
+                hPad,
+                0,
+              ),
               sliver: photos.isEmpty
                   ? SliverToBoxAdapter(
                       child: _buildEmptyPhotos(
@@ -1455,7 +2049,22 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
     required double frameHeight,
   }) {
     final isSquare = _gridMode == RollPhotoGridMode.square;
-    final radius = BorderRadius.circular(FilmVaultRadii.rSm);
+    final liquid = tokens.isLiquidGlass;
+    final radius = BorderRadius.circular(
+      liquid ? tokens.glass.radiusControl : FilmVaultRadii.rSm,
+    );
+    final BoxDecoration frameDecoration = liquid
+        ? BoxDecoration(
+            color: tokens.isDark ? const Color(0xFF171A21) : Colors.white,
+            borderRadius: radius,
+            border: Border.all(color: tokens.borderSubtle, width: 1),
+            boxShadow: tokens.glass.cardShadow,
+          )
+        : BoxDecoration(
+            color: tokens.bgSurfaceSubtle,
+            borderRadius: radius,
+            border: Border.all(color: tokens.borderSubtle, width: 1),
+          );
     final image = FilmImage(
       key: ValueKey('roll_photo_image_${photo.id}'),
       path: photo.filePath,
@@ -1471,11 +2080,7 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
         aspectRatio: 1.0,
         child: Container(
           key: ValueKey('roll_photo_canvas_${photo.id}'),
-          decoration: BoxDecoration(
-            color: tokens.bgSurfaceSubtle,
-            borderRadius: radius,
-            border: Border.all(color: tokens.borderSubtle, width: 1),
-          ),
+          decoration: frameDecoration,
           clipBehavior: Clip.antiAlias,
           child: ClipRect(child: SizedBox.expand(child: image)),
         ),
@@ -1486,13 +2091,11 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
         height: frameHeight,
         child: Container(
           key: ValueKey('roll_photo_canvas_${photo.id}'),
-          decoration: BoxDecoration(
-            color: tokens.bgSurfaceSubtle,
-            borderRadius: radius,
-            border: Border.all(color: tokens.borderSubtle, width: 1),
-          ),
+          decoration: frameDecoration,
           clipBehavior: Clip.antiAlias,
-          padding: EdgeInsets.all(isCompact ? 4 : 6),
+          padding: liquid
+              ? EdgeInsets.zero
+              : EdgeInsets.all(isCompact ? 4 : 6),
           child: ClipRect(child: SizedBox.expand(child: image)),
         ),
       );
@@ -2135,12 +2738,15 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
     required Widget child,
     required bool isDesktop,
     required double hPad,
+    double topInset = 0,
   }) {
     if (!_supportsDesktopDrop) return child;
-    final overlayFill = Color.alphaBlend(
-      tokens.accentSoft,
-      tokens.bgSurface.withValues(alpha: 0.82),
-    );
+    final overlayFill = tokens.isLiquidGlass
+        ? tokens.bgCanvas.withValues(alpha: 0.55)
+        : Color.alphaBlend(
+            tokens.accentSoft,
+            tokens.bgSurface.withValues(alpha: 0.82),
+          );
 
     return DropTarget(
       key: const ValueKey('roll_drop_target'),
@@ -2162,7 +2768,7 @@ class _RollDetailScreenState extends State<RollDetailScreen> {
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
                   hPad,
-                  isDesktop ? 12 : 8,
+                  topInset + (isDesktop ? 12 : 8),
                   hPad,
                   isDesktop ? 16 : 12,
                 ),
@@ -2289,6 +2895,7 @@ class _ToolbarIconButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
   final bool active;
+  final double extent;
 
   const _ToolbarIconButton({
     super.key,
@@ -2296,6 +2903,7 @@ class _ToolbarIconButton extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.active = false,
+    this.extent = FilmVaultSpacing.minTouch,
   });
 
   @override
@@ -2305,17 +2913,19 @@ class _ToolbarIconButton extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: active ? tokens.accentSoft : Colors.transparent,
-        borderRadius: BorderRadius.circular(FilmVaultRadii.rSm),
+        borderRadius: BorderRadius.circular(
+          tokens.isLiquidGlass ? 999 : FilmVaultRadii.rSm,
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           hoverColor: tokens.bgSurfaceSubtle,
           child: SizedBox(
-            width: FilmVaultSpacing.minTouch,
-            height: FilmVaultSpacing.minTouch,
+            width: extent,
+            height: extent,
             child: Icon(
               icon,
-              size: 20,
+              size: extent >= 44 ? 20 : 19,
               color: active ? tokens.accentText : tokens.textSecondary,
             ),
           ),
@@ -2347,10 +2957,6 @@ class _StatusPill extends StatelessWidget {
       case RollStatus.developed:
         fg = tokens.statusDeveloped;
         bg = tokens.statusDevelopedBg;
-        break;
-      case RollStatus.archived:
-        fg = tokens.statusArchived;
-        bg = tokens.statusArchivedBg;
         break;
     }
     return Container(
@@ -2450,6 +3056,30 @@ class _PhotoBarAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = FilmVaultTokens.of(context);
+    if (tokens.isLiquidGlass) {
+      // Liquid Glass：无模糊深色半透明圆按钮（绝不逐格 BackdropFilter）
+      return Tooltip(
+        message: tooltip,
+        child: Material(
+          color: const Color(0xAD0F1013),
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: 26,
+              height: 26,
+              child: Icon(
+                icon,
+                size: 14,
+                color: color == null ? Colors.white : const Color(0xFFFF9E9E),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Tooltip(
       message: tooltip,
       child: Material(

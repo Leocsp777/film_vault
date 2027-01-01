@@ -1,7 +1,7 @@
 name: film_vault
 description: A vintage film camera photo and roll management application for macOS, Windows, iOS, Android, and HarmonyOS.
 publish_to: 'none'
-version: 2.0.0+7
+version: 2.1.0+8
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -31,3 +31,27 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # 与原型 HTML 1:1 对齐的字体栈（--font-sans: Inter / --font-mono: JetBrains Mono）。
+  # 中文缺字由系统原生字体（macOS/iOS PingFang SC、Windows 微软雅黑、Android/Linux Noto CJK）回退。
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/JetBrainsMono-Bold.ttf
+          weight: 700

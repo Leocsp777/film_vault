@@ -430,18 +430,19 @@ void main() {
     expect(find.text('Kodak Gold 200'), findsOneWidget);
     expect(find.text('Ilford HP5 Plus 400'), findsNothing);
 
-    // 通过卡片三点菜单快捷切换状态为「已归档」，并实时刷新首页筛选结果
+    // 通过卡片三点菜单快捷切换状态为「已冲洗」（两态互切，无「已归档」），并实时刷新首页筛选结果
     await tester.tap(find.byIcon(Icons.more_vert).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('标记为已归档'));
+    expect(find.text('标记为已归档'), findsNothing);
+    await tester.tap(find.text('标记为已冲洗'));
     await tester.pumpAndSettle();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
     await tester.pumpAndSettle();
-    // 原在「拍摄中」筛选视图下，该卷变为「已归档」后实时消失，同时分段控件出现「已归档」选项
+    // 原在「拍摄中」筛选视图下，该卷变为「已冲洗」后实时消失
     expect(find.text('Kodak Gold 200'), findsNothing);
-    final segArchived = find.descendant(of: segmentedFinder, matching: find.text('已归档'));
-    expect(segArchived, findsOneWidget);
-    await tester.tap(segArchived);
+    // 分段控件仅保留两态，无「已归档」选项
+    expect(find.descendant(of: segmentedFinder, matching: find.text('已归档')), findsNothing);
+    await tester.tap(segDeveloped);
     await tester.pumpAndSettle();
     expect(find.text('Kodak Gold 200'), findsOneWidget);
 
